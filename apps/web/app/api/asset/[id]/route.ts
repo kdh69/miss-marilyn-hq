@@ -1,11 +1,35 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { google } from "googleapis";
 import { googleAuth } from "@mm/core";
 import { authConfigured, me } from "@/auth";
 
 /**
  * Streams a Drive file (page art, PDFs) to the panel through the service account,
- * so Clara sees images inside the site without Drive access of her own.
+ * so Clara sees images inside the site without Drive access of her own. Each file is kept on local
+ * disk after its first read (a new picture is always a new Drive file, never an edit), so a book
+ * of 24 pictures, or its print pages, loads without asking Drive for them all at once.
  */
+const CACHE = join(tmpdir(), "mm-asset-cache");
+
+async function fromDrive(id: string): Promise<[Buffer, { mimeType: string; name: string }]> {
+  try {
+    const [body, info] = await Promise.all([readFile(join(CACHE, id)), readFile(join(CACHE, `${id}.json`), "utf8")]);
+    return [body, JSON.parse(info)];
+  } catch {
+    const drive = google.drive({ version: "v3", auth: googleAuth() });
+    const meta = await drive.files.get({ fileId: id, fields: "mimeType,name" });
+    const file = await drive.files.get({ fileId: id, alt: "media" }, { responseType: "arraybuffer" });
+    const body = Buffer.from(file.data as ArrayBuffer);
+    const info = { mimeType: meta.data.mimeType ?? "application/octet-stream", name: meta.data.name ?? id };
+    await mkdir(CACHE, { recursive: true })
+      .then(() => Promise.all([writeFile(join(CACHE, id), body), writeFile(join(CACHE, `${id}.json`), JSON.stringify(info))]))
+      .catch(() => {}); // a cache that can't be written is only slower
+    return [body, info];
+  }
+}
+
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (authConfigured() && !(await me())) return new Response("Sign in", { status: 401 });
   const { id } = await params;
@@ -13,14 +37,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // Sample mode (no Sheet connected): a placeholder drawing, so the preview shows pictures.
   if (!process.env.GOOGLE_SERVICE_ACCOUNT_JSON && id.startsWith("sample-art-")) return samplePicture(id);
   try {
-    const drive = google.drive({ version: "v3", auth: googleAuth() });
-    const meta = await drive.files.get({ fileId: id, fields: "mimeType,name" });
-    const file = await drive.files.get({ fileId: id, alt: "media" }, { responseType: "arraybuffer" });
-    return new Response(Buffer.from(file.data as ArrayBuffer), {
+    const [body, info] = await fromDrive(id);
+    return new Response(new Uint8Array(body), {
       headers: {
-        "Content-Type": meta.data.mimeType ?? "application/octet-stream", "Cache-Control": "private, max-age=3600",
+        "Content-Type": info.mimeType, "Cache-Control": "private, max-age=86400",
         // ?download=1: "Save picture" on the Social page saves the file instead of opening it.
-        ...(new URL(req.url).searchParams.has("download") ? { "Content-Disposition": `attachment; filename="${(meta.data.name ?? id).replace(/[^\w.\- ]+/g, "_")}"` } : {}),
+        ...(new URL(req.url).searchParams.has("download") ? { "Content-Disposition": `attachment; filename="${info.name.replace(/[^\w.\- ]+/g, "_")}"` } : {}),
       },
     });
   } catch {

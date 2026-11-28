@@ -91,22 +91,119 @@ body {
   box-shadow: 0 0 0 1px rgb(60 40 20 / 0.08), 0 34px 50px -36px rgb(60 40 20 / 0.5);
 }
 
-/* A page as it prints: sizes follow the page (cqw), so it reads the same small or large. */
-.print-page { container-type: inline-size; background: var(--paper); }
-.print-words {
-  position: absolute;
-  margin: 0;
-  font-family: var(--font-andika), var(--font-sans);
-  font-size: 3.5cqw;
-  line-height: 1.45;
-  text-align: center;
-  white-space: pre-line;
-  color: #2a2320;
-  background: rgb(255 253 247 / 0.88);
-  border-radius: 2.2cqw;
-  padding: 2.2cqw 3.2cqw;
+/* ---------- A page as it prints (components/BookPage.tsx, lib/layout.ts) ----------
+   One page file is 8.625 × 8.75 in: the 8.5 in trim plus 0.125 in bleed on the top, the bottom and
+   the outside edge. Every size below is in inches through --in, so the same page is exact in the
+   print file (where 1 --in = 1in) and scales cleanly on screen. Fonts: Andika for words, Fredoka for
+   the title and sound words (style guide section 3). */
+.bp {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 8.625 / 8.75;
+  overflow: hidden;
+  container-type: inline-size;
+  --in: calc(100cqw / 8.625);
+  --tx: 0px;
+  --print-paper: #fbf6ec;
+  --print-ink: #2a2320;
+  --print-accent: #b4412a;
+  background: var(--print-paper);
+  color: var(--print-ink);
+  font-family: var(--font-andika), sans-serif;
 }
-.print-bottom { left: 7cqw; right: 7cqw; bottom: 7cqw; }
-.print-top { left: 7cqw; right: 7cqw; top: 7cqw; }
-.print-left { left: 6cqw; top: 50%; width: 46cqw; transform: translateY(-50%); }
-.print-right { right: 6cqw; top: 50%; width: 46cqw; transform: translateY(-50%); }
+.bp-left { --tx: calc(var(--in) * 0.125); }
+.bp p { margin: 0; }
+.bp-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bp-noart { display: flex; align-items: center; justify-content: center; background: #efe6d5; color: #a3957b; font-size: calc(var(--in) * 0.2); }
+.bp-trimbox { position: absolute; top: calc(var(--in) * 0.125); left: var(--tx); width: calc(var(--in) * 8.5); height: calc(var(--in) * 8.5); }
+
+/* Words on a picture: Andika 22 pt, 1.35 leading, on a soft paper glow that fades into the art
+   (no box). The glow is the fallback; a final drawn with a calm area barely needs it.
+   Print rule: no blur, mask or filter anywhere on a page. Chrome turns those into 72 DPI pictures in
+   the PDF; gradients and plain images stay sharp (preflight checks for 300 DPI). */
+.bp-words {
+  position: absolute;
+  isolation: isolate;
+  text-align: center;
+  font-size: calc(var(--in) * 0.3056);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.bp-words::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--in) * -0.55) calc(var(--in) * -0.9);
+  background: radial-gradient(ellipse closest-side, rgb(251 246 236 / 0.9) 0%, rgb(251 246 236 / 0.78) 55%, rgb(251 246 236 / 0) 100%);
+}
+.bp-words p + p { margin-top: calc(var(--in) * 0.08); }
+.bp-zone-top { top: calc(var(--in) * 0.65); left: calc(var(--in) * 1); right: calc(var(--in) * 1); }
+.bp-zone-bottom { bottom: calc(var(--in) * 0.65); left: calc(var(--in) * 1); right: calc(var(--in) * 1); }
+.bp-zone-left { left: calc(var(--in) * 0.6); width: calc(var(--in) * 3.6); top: 50%; transform: translateY(-50%); }
+.bp-zone-right { right: calc(var(--in) * 0.6); width: calc(var(--in) * 3.6); top: 50%; transform: translateY(-50%); }
+.bp-sound { font-family: var(--font-fredoka), sans-serif; font-weight: 700; font-size: calc(var(--in) * 0.58); line-height: 1.1; color: var(--print-accent); letter-spacing: 0.01em; }
+.bp-draft p { font-style: italic; opacity: 0.7; }
+
+/* Vignette: the picture floats on the paper with soft edges, the words beneath it. */
+.bp-k-vignette .bp-vframe {
+  position: absolute;
+  top: calc(var(--in) * 0.7);
+  left: calc(var(--tx) + var(--in) * 0.85);
+  width: calc(var(--in) * 6.8);
+  height: calc(var(--in) * 5.2);
+}
+.bp-zone-under { bottom: calc(var(--in) * 0.75); left: calc(var(--in) * 0.9); right: calc(var(--in) * 0.9); }
+.bp-zone-under::before { display: none; }
+
+/* Title page: the title large, the series line, a small quiet picture, the author at the foot. */
+.bp-k-title .bp-vframe {
+  position: absolute;
+  top: calc(var(--in) * 3.55);
+  left: calc(var(--tx) + var(--in) * 1.75);
+  width: calc(var(--in) * 5);
+  height: calc(var(--in) * 4);
+}
+/* A soft oval: the picture fades into the paper at its edges (a gradient over it, not a mask). */
+.bp-vframe img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bp-vframe::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgb(251 246 236 / 0) 58%, rgb(251 246 236 / 0.55) 78%, var(--print-paper) 99%);
+}
+.bp-title { position: absolute; inset: calc(var(--in) * 0.75) calc(var(--in) * 0.6) calc(var(--in) * 0.6); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bp-title-name { font-family: var(--font-fredoka), sans-serif; font-weight: 700; font-size: calc(var(--in) * 0.7); line-height: 1.08; text-wrap: balance; }
+.bp-title-series { margin-top: calc(var(--in) * 0.22) !important; font-family: var(--font-fredoka), sans-serif; font-weight: 500; font-size: calc(var(--in) * 0.2); letter-spacing: 0.08em; text-transform: uppercase; color: var(--print-accent); }
+.bp-title-author { margin-top: auto !important; font-size: calc(var(--in) * 0.27); }
+
+/* Dedication and copyright: plain paper, no picture. */
+.bp-front { position: absolute; inset: calc(var(--in) * 0.5); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bp-dedication { margin-top: calc(var(--in) * 1.6) !important; max-width: calc(var(--in) * 5.5); font-style: italic; font-size: calc(var(--in) * 0.26); line-height: 1.45; }
+.bp-copyright { margin-top: auto; font-size: calc(var(--in) * 0.132); line-height: 1.55; color: #5d5348; max-width: calc(var(--in) * 6); }
+
+/* Meet the Real Miss Marilyn: a heading, her photo as a print on the page, a few true sentences. */
+.bp-photo { position: absolute; inset: calc(var(--in) * 0.6); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bp-photo-heading { font-family: var(--font-fredoka), sans-serif; font-weight: 600; font-size: calc(var(--in) * 0.42); line-height: 1.15; }
+.bp-photo-frame {
+  margin-top: calc(var(--in) * 0.35);
+  width: calc(var(--in) * 4.2);
+  height: calc(var(--in) * 4.2);
+  padding: calc(var(--in) * 0.13) calc(var(--in) * 0.13) calc(var(--in) * 0.45);
+  background: #fff;
+  transform: rotate(-2deg);
+  box-shadow: 0 calc(var(--in) * 0.06) calc(var(--in) * 0.2) rgb(60 40 20 / 0.25);
+  display: flex; align-items: center; justify-content: center;
+}
+.bp-photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+.bp-photo-frame span { font-size: calc(var(--in) * 0.18); color: #a3957b; padding: 0 calc(var(--in) * 0.4); }
+.bp-photo-words { margin-top: calc(var(--in) * 0.4); font-size: calc(var(--in) * 0.236); line-height: 1.4; max-width: calc(var(--in) * 6); }
+
+.bp-inside { background: #fff; display: flex; align-items: center; justify-content: center; }
+.bp-inside span { font-size: calc(var(--in) * 0.16); color: rgb(0 0 0 / 0.28); font-family: var(--font-sans); }
+.bp-flag { position: absolute; top: calc(var(--in) * 0.3); right: calc(var(--in) * 0.3); z-index: 2; background: #f97316; color: #fff; font-family: var(--font-sans); font-size: calc(var(--in) * 0.13); font-weight: 600; padding: calc(var(--in) * 0.04) calc(var(--in) * 0.12); border-radius: 999px; }
+
+/* On screen: the trimmed page only. The page is 8.625/8.5 of the box wide; the bleed is on the top,
+   the bottom and the outside edge, so a left page shifts left by the bleed. */
+.bp-crop { position: relative; aspect-ratio: 1 / 1; overflow: hidden; width: 100%; }
+.bp-crop > .bp { position: absolute; width: 101.4706%; top: -1.4706%; left: 0; }
+.bp-crop-left > .bp { left: -1.4706%; }

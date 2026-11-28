@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import format from "../../../../formats/picture-book.json";
+import format from "../../../../../formats/picture-book.json";
 import { BookPicker } from "@/components/BookPicker";
 import { MessageBox } from "@/components/MessageBox";
 import { pickBook } from "@/components/StepShell";

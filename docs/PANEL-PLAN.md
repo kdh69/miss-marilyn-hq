@@ -297,12 +297,32 @@ final OK. `/build` still exists for Kyle; for Clara it and `/books/[id]` redirec
   on the page, so the team doesn't have to ask.
 - **One "I'm happy with the words"** on the Finish stop and under the script answers every open
   story ask for the book (`approveWords`), so two rewrites waiting at once are one tap.
-- **Read the book is the book:** page 1 alone on the right, then 2–3, 4–5…, a two-page picture
-  across the fold, words set on the picture where the picture plan puts the text zone, in the
-  book's print font. It is a preview until the print file exists; the print file links from there.
+- **Read the book is the print file.** Page 1 alone on the right facing the blank inside cover,
+  then 2–3, 4–5…, each page drawn by the same template as the PDF (next section).
 
 Not built yet: choosing between several versions of one picture (the Pictures view shows the
-current one), and showing the real print PDF page by page once the Builder has made it.
+current one).
+
+## 17. Print pages: one template for the proof and the PDF (2026-11-28)
+
+Kyle: "the pdf version should look good… what's a more professional, best-in-class way to show
+this?" Answer: the panel and the print file share one set of page templates, so Clara proofs the
+exact pages KDP gets.
+
+- **Rules:** `lib/layout.ts` decides each page's template from the Sheet: page 1 title (title,
+  series line, author, a small soft-edged picture), page 2 dedication and copyright on plain paper,
+  story pages with the picture to the edges and the words on a soft glow in the plan's text zone,
+  "Layout: vignette" pages with the picture floating over the words, and the last page Meet the
+  Real Miss Marilyn (a photo print and her sentences). "ACHOO!" lines are set large in Fredoka.
+- **Drawing:** `components/BookPage.tsx` and the `.bp` styles in `app/globals.css`, every size in
+  inches (`--in`), so a page is exact at 8.625 × 8.75 in with bleed and scales on screen.
+- **Where it shows:** Read the book (cropped to the trim), `/print/<id>` (every page at print size;
+  "Print or save as PDF" makes a proof file from the browser), and `npm run layout -- <id> --final`
+  (Chrome writes the interior PDF and preflight checks it; refuses until every page is hers).
+- **Print rule:** no blur, mask or filter on a page; Chrome writes them at 72 DPI.
+
+Still to do: the cover wrap from the same idea (front, spine, back), and a proof copy from KDP before
+publishing.
 
 ## Rules kept
 

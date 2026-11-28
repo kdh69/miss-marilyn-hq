@@ -18,6 +18,7 @@
     "sim": "npm run sim -w @mm/backend --",
     "lesson": "npm run lesson -w @mm/backend --",
     "open": "npm run open -w @mm/backend --",
+    "layout": "npm run layout -w @mm/backend --",
     "bot": "npm run bot -w @mm/backend --",
     "knowledge": "npm run knowledge -w @mm/backend",
     "backup": "npm run backup -w @mm/backend --",

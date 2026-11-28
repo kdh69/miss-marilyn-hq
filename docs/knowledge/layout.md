@@ -17,6 +17,8 @@ ours confirms it; KDP and the Copyright Office are official.
 - Give the last line room: short, alone, on calm art or cream on p23. [unproven, checked 2026-11-28] [Bluemle, PW 2018](https://blogs.publishersweekly.com/blogs/shelftalker/?p=26422)
 - Set the words in a calm area the picture leaves open (sky, grass, a wall), the same zone for the same kind of page; a cream panel over the art is the fallback, not the default. [unproven, checked 2026-11-28] [Raven 2020](https://hadleyhouse.substack.com/p/designing-a-childrens-book)
 - Keep faces, paws and words out of the middle of a two-page picture (the fold) and inside KDP's margins. [official, checked 2026-11-28] [KDP paperback setup](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6)
+- Make the interior with `npm run layout -- <id> --final`: the print pages are the same templates as the panel's Read the book, Chrome writes 8.625 × 8.75 in pages with the fonts embedded, and preflight runs. Book 1's proof on 2026-11-28: 24 pages, 62 MB, 90 s; the two finals at full resolution, the sketches at 80 to 117 DPI (finals fix that). [proven, checked 2026-11-28] [layout.ts](../../apps/backend/src/layout.ts)
+- No blur, mask or filter on a print page: Chrome writes them as 72 DPI images (Book 1 proof, 2026-11-28). Soft see-through gradients come out as small inline images; preflight skips those and checks every picture. [proven, checked 2026-11-28] [preflight.py](../../apps/backend/preflight/preflight.py)
 - Check the first finished PDF in KDP's Print Previewer before the cover is built; nothing on p24 may depend on being the last physical page (KDP can add blank pages after it). [official, checked 2026-11-28] [KDP blank pages](https://kdp.amazon.com/en_US/help/topic/GUU6HFZG3BZ5GRTY)
 
 ## Page maps

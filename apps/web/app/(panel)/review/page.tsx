@@ -5,7 +5,7 @@ import { BookReader } from "@/components/BookReader";
 import { Approval } from "@/components/NeedsYou";
 import { pickBook } from "@/components/StepShell";
 import { Card, Empty, Pill } from "@/components/ui";
-import { activeBooks, bookPages, driveId, getSnapshot, latestAsset, pageApprovals, stepAsk, stepTask, workingBooks } from "@/lib/data";
+import { activeBooks, bookLayout, bookPages, driveId, getSnapshot, latestAsset, pageApprovals, stepAsk, stepTask, workingBooks } from "@/lib/data";
 import { bookNumber, hasWords } from "@/lib/labels";
 import { canSee, viewer } from "@/lib/viewer";
 
@@ -53,7 +53,7 @@ export default async function ReadTheBook({ searchParams }: { searchParams: Prom
       </header>
 
       {pages.length ? (
-        <BookReader key={id} productId={id} title={product.title} author={product.author_name ?? ""} coverId={driveId(cover?.file_url)} pages={pages} canWrite={v.canWrite} />
+        <BookReader key={id} productId={id} title={product.title} author={product.author_name ?? ""} coverId={driveId(cover?.file_url)} pages={bookLayout(s, id)} canWrite={v.canWrite} />
       ) : <Card><Empty>The pages show up here as soon as the team writes them.</Empty></Card>}
 
       <Card title={published ? "Final OK given" : "Before it prints"}>
@@ -66,6 +66,7 @@ export default async function ReadTheBook({ searchParams }: { searchParams: Prom
         {layoutAsk && <div className="mt-3"><Approval item={layoutAsk} labels={{ yes: "The layout looks right", changes: "Ask for changes" }} /></div>}
         {finalAsk ? <div className="mt-3"><Approval item={finalAsk} labels={{ yes: "Yes, it's ready to publish", changes: "Not yet: ask for changes" }} /></div>
           : !published && <p className="mt-3 text-sm text-[var(--quiet)]">When the print files are ready, your final OK goes here. Nothing is published without it.</p>}
+        <a href={`/print/${id}`} target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center justify-between rounded-2xl bg-white/70 px-4 text-[15px] font-semibold text-orange-800 ring-1 ring-black/5">The proof PDF: every page at print size <span aria-hidden>↗</span></a>
         {files.length > 0 && (
           <ul className="mt-3 flex flex-col gap-2">
             {files.map((f) => <li key={f.label}><a href={f.a!.file_url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-between rounded-2xl bg-white/70 px-4 text-[15px] font-semibold text-orange-800 ring-1 ring-black/5">{f.label} <span aria-hidden>↗</span></a></li>)}

@@ -30,7 +30,11 @@ def fonts_unembedded(doc):
     bad = set()
     for i in range(doc.page_count):
         for f in doc.get_page_fonts(i, full=True):
-            name, ext = f[3], f[1]
+            name, ext, kind = f[3], f[1], f[2]
+            # A Type 3 font is drawn by the PDF itself (Chrome writes variable fonts such as
+            # Fredoka this way), so it is embedded by definition and prints as it looks.
+            if kind == "Type3":
+                continue
             if ext in ("", "n/a"):
                 bad.add(name)
     return sorted(bad)
@@ -39,6 +43,11 @@ def fonts_unembedded(doc):
 def low_dpi_images(page):
     lows = []
     for info in page.get_image_info(xrefs=True):
+        # Chrome draws a soft see-through gradient (the glow behind the words, the fade round a
+        # vignette) as a small inline image with no xref. It has no detail to lose at 72 DPI. Every
+        # picture is an image object with an xref, so the art is still checked.
+        if not info.get("xref"):
+            continue
         w_in = (info["bbox"][2] - info["bbox"][0]) / PT
         h_in = (info["bbox"][3] - info["bbox"][1]) / PT
         if w_in <= 0 or h_in <= 0:

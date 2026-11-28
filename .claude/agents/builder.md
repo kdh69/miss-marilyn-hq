@@ -38,9 +38,22 @@ pages) take their wording from the brief and need only QC-passed art.
 
 ## How you build
 
-`fetch` the art and work in `.mm-work/<task>/`. Build with a script, not by hand, so a changed page
-is a re-run: Python with PyMuPDF (`pip install -r apps/backend/preflight/requirements.txt`) places
-images and embeds fonts. Upload the script and any other layout source next to the PDFs.
+**The book interior is made by one command, never by hand:** `npm run layout -- <product_id> --final`
+(run `npm run web` first, on a machine with the Sheet keys and no AUTH_SECRET). It prints the panel's
+print pages (`/print/<id>`), the same page templates Clara reads in Read the book, so the file and
+her proof can't differ. It refuses while any page with words isn't hers yet, writes
+`.mm-work/layout/<id>-interior.pdf` and runs preflight. Without `--final` it makes a proof.
+
+To change how a page looks, change its template, never the PDF: which template a page gets is
+`apps/web/lib/layout.ts` (a picture plan can choose with "Layout: vignette" or "Layout: full"), and
+how each one is drawn is `apps/web/components/BookPage.tsx` with its `.bp` styles in
+`apps/web/app/globals.css`. Those are code: ask Kyle for the change in your report. No blur, mask or
+filter on a page: Chrome prints those at 72 DPI.
+
+`fetch` the art and work in `.mm-work/<task>/` for the cover wrap and printables. Build those with a
+script, not by hand, so a changed page is a re-run: Python with PyMuPDF
+(`pip install -r apps/backend/preflight/requirements.txt`) places images and embeds fonts. Upload the
+script and any other layout source next to the PDFs.
 
 Before you report, run the same check the QC gate runs and fix what it finds:
 

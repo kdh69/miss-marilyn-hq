@@ -1,7 +1,8 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { Core, type Row } from "@mm/core";
-import { CHANNEL, CONTENT_TYPE, STAGE_TRACK, TASK_STATUS, TASK_TYPE, askPage, askParts, hasWords, noteText, stageOfType } from "./labels";
+import { CHANNEL, CONTENT_TYPE, STAGE_TRACK, TASK_STATUS, TASK_TYPE, askPage, askParts, bookNumber, hasWords, noteText, stageOfType } from "./labels";
+import { layoutBook } from "./layout";
 import { sample } from "./sample";
 
 const TABS = ["tasks", "assets", "products", "skus", "listings", "content", "plans", "mom_queue", "pages", "requests", "research", "canon", "accounts", "costs", "transactions", "log", "config"] as const;
@@ -108,6 +109,19 @@ export function studioData(s: Snapshot, productId: string, view: string | null) 
       .map((r) => ({ id: r.request_id, page: r.page_number, text: noteText(r.body), at: r.created_at })),
     scriptAskIds: open.filter((m) => story.has(m.task_id)).map((m) => m.item_id),
   };
+}
+
+/**
+ * A book's pages laid out for print (lib/layout.ts): the proof, or with `final` only Clara's words.
+ * The photo page uses the newest photo filed for the book's last page, once Clara picks one.
+ */
+export function bookLayout(s: Snapshot, productId: string, final = false) {
+  const product = s.products.find((p) => p.product_id === productId) ?? ({} as Row);
+  const pages = bookPages(s, productId);
+  const last = pages[pages.length - 1]?.page_number ?? "";
+  const photo = [...s.assets].reverse().find((a) => a.product_id === productId && a.asset_type === "photo" && a.page_number === last && a.status !== "superseded");
+  const year = (s.tasks.find((t) => t.product_id === productId && t.task_type === "interior_layout")?.due_date || nyDay()).slice(0, 4);
+  return layoutBook(pages, product, { final, photoId: driveId(photo?.file_url), year, series: bookNumber(product).replace(" · ", ", ") });
 }
 
 /** The note the panel writes when she says yes to the front cover; a newer cover clears it. */
