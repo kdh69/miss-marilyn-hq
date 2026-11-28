@@ -32,6 +32,7 @@ It sits beside the other records and doesn't replace them:
 | [illustration.md](illustration.md) | Reference sheets, drafts before finals, prompt wording, drift between pages | illustrator, quality-checker, qc, orchestrator, critic |
 | [models.md](models.md) | The image models: prices, limits, how they fail | illustrator, orchestrator, critic |
 | [story.md](story.md) | The page plan, word counts, writing for Clara to rewrite | producer, quality-checker, qc, critic |
+| [layout.md](layout.md) | How the best picture books map pages, set words and use the page turn; KDP front matter | producer, builder, illustrator, quality-checker, qc, orchestrator |
 | [print.md](print.md) | What KDP needs from pages, PDFs and the cover, as our checks enforce it | builder, illustrator, lister, quality-checker, qc |
 | [review.md](review.md) | How to review: checks before eyes, the contact sheet, calibrating to the owner | quality-checker, qc, critic, orchestrator |
 | [marketing.md](marketing.md) | Marketing plans, weekly posts, voice, what we may claim | marketer, quality-checker, qc, critic |

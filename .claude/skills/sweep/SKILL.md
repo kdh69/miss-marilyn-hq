@@ -71,4 +71,4 @@ Finish with what Kyle needs, short: what moved (task, from → to), what it cost
 (`npm run bot -- kyle board` prints the day's spend), what is waiting on Clara and where in the
 panel, what is waiting on Kyle and the one decision each needs, what is blocked and why, and the
 critic's lessons and proposals. If an agent's result contradicts the board, trust the board and
-say so.
+say so. End with `npm run open`: its TO TIDY list is what the sweep left untidy; name those items.

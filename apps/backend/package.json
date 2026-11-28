@@ -15,7 +15,8 @@
     "knowledge": "tsx src/knowledge.ts",
     "backup": "tsx --env-file-if-exists=../../.env src/backup.ts backup",
     "restore": "tsx --env-file-if-exists=../../.env src/backup.ts restore",
-    "team:export": "tsx src/teamExport.ts"
+    "team:export": "tsx src/teamExport.ts",
+    "open": "tsx --env-file-if-exists=../../.env src/open.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

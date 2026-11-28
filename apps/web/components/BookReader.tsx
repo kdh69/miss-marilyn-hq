@@ -26,9 +26,12 @@ function physicalSpreads(pages: Page[]): Spread[] {
   return out;
 }
 
-/** One page as it will print: the picture to the edges, the words set on its calm part. */
-function PrintPage({ page }: { page?: Page }) {
-  if (!page) return <div className="hidden h-full bg-[#f4ecdd] md:block" />;
+/**
+ * One page as it will print: the picture to the edges, the words set on its calm part. No page:
+ * the inside of the cover (opposite page 1, and after the last page), plain in a KDP paperback.
+ */
+function PrintPage({ page, side }: { page?: Page; side: "left" | "right" }) {
+  if (!page) return <div className="hidden h-full items-center justify-center bg-white text-xs text-black/30 md:flex">{side === "left" ? "Inside of the front cover" : "Inside of the back cover"}</div>;
   const text = (page.text_final || page.text_draft || "").trim();
   return (
     <div className="print-page relative aspect-square w-full overflow-hidden md:aspect-auto md:h-full">
@@ -78,8 +81,8 @@ export function BookReader({ productId, title, author, coverId, pages, canWrite 
 
       {s ? (
         <OpenBook {...nav} onSwipe stack="left-first"
-          left={<PrintPage page={s.left} />}
-          right={<PrintPage page={s.right} />} />
+          left={<PrintPage page={s.left} side="left" />}
+          right={<PrintPage page={s.right} side="right" />} />
       ) : (
         <div className="relative md:px-16">
           <div className="md:grid md:aspect-[2/1] md:grid-cols-2">
@@ -103,7 +106,7 @@ export function BookReader({ productId, title, author, coverId, pages, canWrite 
 
       <Filmstrip thumbs={thumbs} current={i + 1} onPick={(k) => show(k - 1)} />
       <p className="text-center text-xs text-[var(--quiet)]">
-        A preview from your words and the latest pictures. The team sets the final type when the pictures are finished.
+        A preview from your words and the latest sketches, not the print file: the team sets the real pages when the pictures are final.
         {drafts > 0 && ` ${drafts} page${drafts > 1 ? "s are" : " is"} still the team's draft (in italics) and won't print until you make ${drafts > 1 ? "them" : "it"} yours.`}
       </p>
     </div>

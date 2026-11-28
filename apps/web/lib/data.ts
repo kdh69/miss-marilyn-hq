@@ -78,7 +78,8 @@ export function needsYou(s: Snapshot, view: string | null): NeedsYouItem[] {
   if (view !== "mom" && view !== "kyle") return []; // family: read-only, nothing waits on them
   const taskProduct = (taskId: string) => s.tasks.find((t) => t.task_id === taskId)?.product_id ?? "";
   const approvals: NeedsYouItem[] = view === "mom"
-    ? s.mom_queue.filter((m) => !m.answer && !m.processed_at).map((m) => ({ kind: "approve", id: m.item_id, productId: taskProduct(m.task_id), title: m.summary, item: m, href: stepHref(s, m.task_id, taskProduct(m.task_id)) }))
+    // A card whose task was cancelled or finished closes on the backend's next run; it never shows meanwhile.
+    ? s.mom_queue.filter((m) => !m.answer && !m.processed_at && OPEN(s.tasks.find((t) => t.task_id === m.task_id) ?? { status: "done" })).map((m) => ({ kind: "approve", id: m.item_id, productId: taskProduct(m.task_id), title: m.summary, item: m, href: stepHref(s, m.task_id, taskProduct(m.task_id)) }))
     : [];
   // A question about a book opens on the page it is about (the cover for the whole book), where she answers it.
   const questions: NeedsYouItem[] = s.requests
@@ -94,7 +95,7 @@ export function needsYou(s: Snapshot, view: string | null): NeedsYouItem[] {
  */
 export function studioData(s: Snapshot, productId: string, view: string | null) {
   const coverAsset = latestAsset(s, productId, ["cover_art"]);
-  const open = s.mom_queue.filter((m) => !m.answer && !m.processed_at);
+  const open = s.mom_queue.filter((m) => !m.answer && !m.processed_at && OPEN(s.tasks.find((t) => t.task_id === m.task_id) ?? { status: "done" }));
   const tasksOf = (type: string) => new Set(s.tasks.filter((t) => t.product_id === productId && t.task_type === type).map((t) => t.task_id));
   const story = tasksOf("story_draft"), coverArt = tasksOf("art_cover");
   const coverOk = s.requests.some((r) => r.product_id === productId && r.page_number === "cover" && r.body.startsWith(COVER_APPROVED) && r.created_at >= (coverAsset?.created_at ?? ""));
@@ -193,7 +194,7 @@ export function stepTask(s: Snapshot, productId: string, key: string) {
 /** Clara's open ask (mom_queue) for a step of a book, if there is one. */
 export function stepAsk(s: Snapshot, productId: string, key: string) {
   const types = STAGE_TRACK.find((st) => st.key === key)?.types ?? [];
-  const ids = new Set(s.tasks.filter((t) => t.product_id === productId && types.includes(t.task_type)).map((t) => t.task_id));
+  const ids = new Set(s.tasks.filter((t) => t.product_id === productId && types.includes(t.task_type) && OPEN(t)).map((t) => t.task_id));
   return s.mom_queue.find((m) => ids.has(m.task_id) && !m.answer && !m.processed_at);
 }
 

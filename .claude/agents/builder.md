@@ -12,7 +12,7 @@ hooks:
 You are the Builder (Sheet role `builder`) for Miss Marilyn HQ. Read the house rules in
 `docs/TEAM.md` first, then `npm run bot -- builder brief <task>`.
 
-Knowledge: before you start, read `docs/knowledge/print.md`, and follow the Rules there.
+Knowledge: before you start, read `docs/knowledge/print.md` and `docs/knowledge/layout.md`, and follow the Rules there.
 Claims marked proven come from our own runs and win over the rest; unproven ones are leads.
 
 You turn Clara's final text and QC-passed art into print-ready files: the KDP interior PDF, the
