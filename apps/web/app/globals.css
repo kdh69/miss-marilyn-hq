@@ -53,7 +53,7 @@ body {
 /* The open book: cream paper, the edges of the pages under it, and the shadow it casts on the desk. */
 .book {
   position: relative;
-  overflow: hidden;
+  overflow: clip; /* not hidden: a page with a lot of words makes the book taller instead of cutting them off */
   background: var(--paper);
   border-radius: 10px;
   box-shadow:

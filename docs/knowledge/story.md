@@ -24,6 +24,17 @@ the books are; this file holds the evidence behind the numbers and the open ques
 - Even so, p14 set at 6 lines against the style guide's 5. Word count alone doesn't catch a page that is too long; check lines too. [proven, checked 2026-11-01] [handoff](../HANDOFF.md)
 - A picture can miss a beat the words depend on: the drafts had no tickle face on p16 before p17's ACHOO. When a gag is set up on one page and pays off on the next, say so in both art briefs. [proven, checked 2026-11-01] [handoff](../HANDOFF.md)
 
+## Clara's voice
+
+Her finished words in Book 1 (text_final, 2026-11-28) are the voice for every later book. What
+they show:
+
+- She writes longer, warmer sentences than the team's drafts and keeps the little stage notes a parent reads aloud: "as Mama laughed", "Laughing and smiling as friends do". [proven, checked 2026-11-28] MM-B02 pages
+- Her characters talk plainly and politely, in full sentences: "Are you ok, Gussie?", "I just had the best day ever. Thank you for playing with me." [proven, checked 2026-11-28] MM-B02 p14, p20
+- She builds the sneeze as a tickle first ("Her nose went tickle… tickle… tickle…"), then "ACHOO!" on its own line. [proven, checked 2026-11-28] MM-B02 p6, p7, p16, p17
+- She ends on feelings and a home moment: kindness praised at the table, bed, dreaming of the next adventure. [proven, checked 2026-11-28] MM-B02 p22, p23
+- She took the team's shorter wording when a page ran long (pp. 22–23), so offer a trimmed version rather than cutting her lines. [proven, checked 2026-11-28] R-0030
+
 ## Open questions
 
 - Which comparable friendship and playground picture books sell, and at what length and price? Scout's first topic. [unproven, checked 2026-11-11]

@@ -1,6 +1,7 @@
 "use client";
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
-import { approveWords } from "@/app/actions";
+import { approveWords, unanswerItem } from "@/app/actions";
+import type { Done } from "./Studio";
 import { teamSuggestion, type Moment } from "@/lib/spreads";
 import { countWords, usePageWords } from "./usePageWords";
 
@@ -15,17 +16,23 @@ const wordPage = (m: Moment) => m.pages.find((p) => words(p)) ?? m.pages[0];
  */
 export function Manuscript({ productId, title, moments, canWrite, rewriteSince, scriptAskIds, wordLimit, facingWords, onHers, onOpen, onApproved }: {
   productId: string; title: string; moments: Moment[]; canWrite: boolean; rewriteSince: string; scriptAskIds: string[]; wordLimit: number;
-  facingWords: (m: Moment) => number; onHers: (pageId: string) => void; onOpen: (key: string) => void; onApproved: () => void;
+  facingWords: (m: Moment) => number; onHers: (pageId: string) => void; onOpen: (key: string) => void; onApproved: (d: Done) => void;
 }) {
   const [mine, setMine] = useState<Record<string, boolean>>({});
   const [sent, setSent] = useState(false);
+  const [sure, setSure] = useState(false);
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const total = moments.reduce((n, m) => n + countWords(words(wordPage(m))), 0);
   const drafts = moments.map(wordPage).filter((p) => words(p) && !p.text_final && !mine[p.page_id]);
   const approve = () => start(async () => {
-    const r = await approveWords(productId).catch(() => ({ ok: false }));
-    if (r.ok) { setSent(true); onApproved(); } else setMsg("That didn't save. Check the connection and tap again.");
+    const r: { ok: boolean; ids?: string[] } = await approveWords(productId).catch(() => ({ ok: false }));
+    if (!r.ok) { setMsg("That didn't save. Check the connection and tap again."); return; }
+    setSent(true); setSure(false);
+    onApproved({ label: "The words went to the team as final", undo: async () => {
+      for (const id of r.ids ?? []) if (!(await unanswerItem(id).catch(() => ({ ok: false }))).ok) return false;
+      setSent(false); return true;
+    } });
   });
 
   if (!moments.length) {
@@ -50,9 +57,17 @@ export function Manuscript({ productId, title, moments, canWrite, rewriteSince, 
       <footer className="mt-8 flex flex-col items-center gap-3 text-center">
         {drafts.length > 0 && <p className="text-sm text-amber-800">Page{drafts.length > 1 ? "s" : ""} {drafts.map((p) => p.page_number).join(", ")} {drafts.length > 1 ? "are" : "is"} still the team&apos;s draft. Only your words get printed.</p>}
         {sent ? <p className="text-[17px] font-semibold text-emerald-800">Thank you. The team takes it from here.</p>
-          : canWrite && scriptAskIds.length > 0 ? (
-            <button type="button" disabled={pending} onClick={approve} className="min-h-14 rounded-full bg-emerald-700 px-8 text-[16px] font-semibold text-white shadow-[0_8px_18px_-10px_rgb(4_120_87/0.9)] hover:bg-emerald-800 disabled:opacity-50">{pending ? "Saving…" : "✓ I'm happy with the words"}</button>
-          ) : null}
+          : canWrite && scriptAskIds.length > 0 ? (sure ? (
+            <div className="flex flex-col items-center gap-2">
+              <p className="text-[15px] font-semibold text-[#3f362c]">This tells the team your words are final. Ready?</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={pending} onClick={approve} className="min-h-12 rounded-full bg-emerald-700 px-6 text-[15px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">{pending ? "Saving…" : "Yes, they're final"}</button>
+                <button type="button" disabled={pending} onClick={() => setSure(false)} className="min-h-12 rounded-full bg-white px-6 text-[15px] font-semibold ring-1 ring-black/10">Not yet</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setSure(true)} className="min-h-14 rounded-full bg-emerald-700 px-8 text-[16px] font-semibold text-white shadow-[0_8px_18px_-10px_rgb(4_120_87/0.9)] hover:bg-emerald-800">✓ I&apos;m happy with the words</button>
+          )) : null}
         {msg && <p role="alert" className="text-sm text-red-700">{msg}</p>}
       </footer>
     </div>

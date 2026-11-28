@@ -5,7 +5,7 @@ import { MessageBox } from "@/components/MessageBox";
 import { pickBook } from "@/components/StepShell";
 import { Studio } from "@/components/Studio";
 import { Card, Empty } from "@/components/ui";
-import { activeBooks, bookPages, getSnapshot, pageApprovals, stepTask, studioData, workingBooks } from "@/lib/data";
+import { activeBooks, bookPages, bookPhoto, driveId, getSnapshot, pageApprovals, stepTask, studioData, workingBooks } from "@/lib/data";
 import { TASK_STATUS, bookNumber } from "@/lib/labels";
 import { canSee, viewer } from "@/lib/viewer";
 
@@ -33,7 +33,10 @@ export default async function WordsAndPictures({ searchParams }: { searchParams:
     );
   }
 
-  const pages = bookPages(s, id);
+  // The photo page shows Clara's real photo, once there is one.
+  const photo = driveId(bookPhoto(s, id)?.file_url);
+  const last = String(Math.max(0, ...s.pages.filter((p) => p.product_id === id).map((p) => Number(p.page_number))));
+  const pages = bookPages(s, id).map((p) => (photo && p.page_number === last ? { ...p, art_id: photo } : p));
   const task = stepTask(s, id, "script");
   const data = studioData(s, id, v.view);
   // A rewrite in progress: drafts the Producer writes after this are offered on pages already hers.

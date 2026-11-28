@@ -99,7 +99,9 @@ export function studioData(s: Snapshot, productId: string, view: string | null) 
   const open = s.mom_queue.filter((m) => !m.answer && !m.processed_at && OPEN(s.tasks.find((t) => t.task_id === m.task_id) ?? { status: "done" }));
   const tasksOf = (type: string) => new Set(s.tasks.filter((t) => t.product_id === productId && t.task_type === type).map((t) => t.task_id));
   const story = tasksOf("story_draft"), coverArt = tasksOf("art_cover");
-  const coverOk = s.requests.some((r) => r.product_id === productId && r.page_number === "cover" && r.body.startsWith(COVER_APPROVED) && r.created_at >= (coverAsset?.created_at ?? ""));
+  const coverNotes = s.requests.filter((r) => r.product_id === productId && r.page_number === "cover" && /^Cover approv(ed|al withdrawn)/.test(r.body)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const lastCover = coverNotes[coverNotes.length - 1];
+  const coverOk = !!lastCover && lastCover.body.startsWith(COVER_APPROVED) && lastCover.created_at >= (coverAsset?.created_at ?? "");
   return {
     cover: { artId: driveId(coverAsset?.file_url), approved: coverOk, askId: open.find((m) => coverArt.has(m.task_id))?.item_id ?? "" },
     asks: needsYou(s, view).flatMap((n) => n.kind === "question" && n.productId === productId
@@ -118,10 +120,15 @@ export function studioData(s: Snapshot, productId: string, view: string | null) 
 export function bookLayout(s: Snapshot, productId: string, final = false) {
   const product = s.products.find((p) => p.product_id === productId) ?? ({} as Row);
   const pages = bookPages(s, productId);
-  const last = pages[pages.length - 1]?.page_number ?? "";
-  const photo = [...s.assets].reverse().find((a) => a.product_id === productId && a.asset_type === "photo" && a.page_number === last && a.status !== "superseded");
+  const photo = bookPhoto(s, productId);
   const year = (s.tasks.find((t) => t.product_id === productId && t.task_type === "interior_layout")?.due_date || nyDay()).slice(0, 4);
   return layoutBook(pages, product, { final, photoId: driveId(photo?.file_url), year, series: bookNumber(product).replace(" · ", ", ") });
+}
+
+/** The newest real photo filed for a book's last page (Meet the Real Miss Marilyn), if any. */
+export function bookPhoto(s: Snapshot, productId: string) {
+  const last = String(Math.max(0, ...s.pages.filter((p) => p.product_id === productId).map((p) => Number(p.page_number))));
+  return [...s.assets].reverse().find((a) => a.product_id === productId && a.asset_type === "photo" && a.page_number === last && a.status !== "superseded");
 }
 
 /** The note the panel writes when she says yes to the front cover; a newer cover clears it. */
@@ -256,6 +263,7 @@ export function upNext(s: Snapshot) {
 }
 
 const APPROVED: Record<"picture" | "layout", string> = { picture: "Picture approved for page", layout: "Layout approved for page" };
+const WITHDRAWN: Record<"picture" | "layout", string> = { picture: "Picture approval withdrawn for page", layout: "Layout approval withdrawn for page" };
 
 /**
  * Pages Clara approved, per kind: the picture (Illustrations) or the finished page (Building).
@@ -267,8 +275,12 @@ export function pageApprovals(s: Snapshot, productId: string, what: "picture" | 
   const pages = new Map(bookPages(s, productId).map((p) => [p.page_number, p]));
   const layoutAt = what === "layout" ? latestAsset(s, productId, ["interior_pdf"])?.created_at ?? "" : "";
   const out: Record<string, string> = {};
+  // Her Undo writes a "withdrawn" note; an approval only counts if it's newer than the last one.
+  const withdrawn: Record<string, string> = {};
+  for (const r of s.requests) if (r.product_id === productId && r.page_number && r.body.startsWith(WITHDRAWN[what]) && r.created_at > (withdrawn[r.page_number] ?? "")) withdrawn[r.page_number] = r.created_at;
   for (const r of s.requests) {
     if (r.product_id !== productId || !r.page_number || !r.body.startsWith(APPROVED[what])) continue;
+    if (withdrawn[r.page_number] && r.created_at <= withdrawn[r.page_number]) continue;
     const p = pages.get(r.page_number);
     if (!p?.art_id) continue;
     const since = [p.art_at, what === "layout" ? p.text_final_at : "", layoutAt].filter(Boolean).sort().pop() ?? "";

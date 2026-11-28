@@ -93,7 +93,7 @@ export function layoutBook(pages: Row[], product: Row, opts: { final?: boolean; 
     if (kind === "photo") {
       const body = text.split(/\n+/).map((l) => l.trim()).filter((l) => l && !/^\[.*\]$/.test(l));
       const heading = /^meet the real/i.test(body[0] ?? "") ? body.shift()! : "Meet the Real Miss Marilyn";
-      return { ...base, lines: splitLines(body.join("\n")), photo: { heading, photoId: opts.photoId ?? "" } };
+      return { ...base, artId: opts.photoId || base.artId, lines: splitLines(body.join("\n")), photo: { heading, photoId: opts.photoId ?? "" } };
     }
     return { ...base, lines: splitLines(text) };
   });

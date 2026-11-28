@@ -39,8 +39,9 @@ export function OpenBook({ left, right, fold = 50, crease = fold, prev, next, ca
 }) {
   const touch = useRef<{ x: number; y: number } | null>(null);
   return (
-    <div className="relative md:px-16">
-      <div className="book flex flex-col md:grid md:aspect-[2/1]" style={{ gridTemplateColumns: `${fold}fr ${100 - fold}fr`, ["--crease" as string]: `${crease}%` }}
+    <div className="relative [container-type:inline-size] md:px-16">
+      {/* Two square pages, unless a page has more words than fit: then the book grows taller (never cuts them off). */}
+      <div className="book flex flex-col md:grid md:min-h-[calc((100cqw-8rem)/2)]" style={{ gridTemplateColumns: `${fold}fr ${100 - fold}fr`, ["--crease" as string]: `${crease}%` }}
         onTouchStart={onSwipe ? (e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; } : undefined}
         onTouchEnd={onSwipe ? (e) => {
           const t = touch.current; touch.current = null;

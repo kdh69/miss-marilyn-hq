@@ -28,7 +28,7 @@ export async function answerItem(itemId: string, answer: "Approve" | "Changes" |
 }
 
 /** A note, change, idea, rule or question — from Clara or Kyle, about the business, a book or a page. */
-export async function sendMessage(input: { kind: string; body: string; productId?: string; pageNumber?: string; to?: "mom" | "kyle" | "orchestrator" }): Promise<Result> {
+export async function sendMessage(input: { kind: string; body: string; productId?: string; pageNumber?: string; to?: "mom" | "kyle" | "orchestrator" }): Promise<Result & { id?: string }> {
   const who = await editor();
   if (!who) return NOT_SIGNED_IN;
   const body = input.body.trim();
@@ -36,13 +36,14 @@ export async function sendMessage(input: { kind: string; body: string; productId
   const core = await Core.load(["requests", "config"]);
   const to = input.to ?? (who.role === "mom" ? core.config("requests_default_to") || "kyle" : "orchestrator");
   const now = nowIso();
+  const id = `Q-${stamp()}-${Math.floor(Math.random() * 90 + 10)}`;
   await core.append("requests", [{
-    request_id: `Q-${stamp()}-${Math.floor(Math.random() * 90 + 10)}`,
+    request_id: id,
     created_at: now, from: who.role, to, product_id: input.productId ?? "", page_number: input.pageNumber ?? "",
     kind: input.kind, body, status: "new", updated_at: now, updated_by: who.role,
   }]);
   refresh();
-  return { ok: true };
+  return { ok: true, id };
 }
 
 export async function replyRequest(requestId: string, reply: string): Promise<Result> {
@@ -115,12 +116,13 @@ export async function approveCover(productId: string): Promise<Result> {
  * "I'm happy with the words": answers every open story ask for the book in one go, so two
  * rewrites waiting at once don't leave her approving the same script twice.
  */
-export async function approveWords(productId: string): Promise<Result> {
+export async function approveWords(productId: string): Promise<Result & { ids?: string[] }> {
   const who = await editor();
   if (!who) return NOT_SIGNED_IN;
   try {
     const core = await Core.load(["mom_queue", "tasks"]);
-    const story = new Set(core.rows("tasks").filter((t) => t.product_id === productId && t.task_type === "story_draft").map((t) => t.task_id));
+    // Only story tasks still waiting on her: a cancelled rewrite's card closes on its own.
+    const story = new Set(core.rows("tasks").filter((t) => t.product_id === productId && t.task_type === "story_draft" && t.status === "awaiting_mom").map((t) => t.task_id));
     const asks = core.rows("mom_queue").filter((m) => story.has(m.task_id) && !m.answer && !m.processed_at);
     let ok = true;
     for (const m of asks) {
@@ -128,10 +130,84 @@ export async function approveWords(productId: string): Promise<Result> {
       ok = (await core.update("mom_queue", m.item_id, { answer, mom_note: "", answered_at: nowIso() }, who.role)) && ok;
     }
     refresh();
-    return ok ? { ok } : { ok, error: "Someone else just changed this — refresh and try again." };
+    return ok ? { ok, ids: asks.map((m) => m.item_id) } : { ok, error: "Someone else just changed this — refresh and try again." };
   } catch {
     return { ok: false, error: "Couldn't reach the Sheet — try again in a minute." };
   }
+}
+
+// ---------- Undo (Words & pictures): every button there can be taken back for a few seconds ----------
+
+/** Puts a page's words back as they were before her last tap, even to none (the team's draft shows again). */
+export async function restorePageText(pageId: string, text: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  try {
+    const core = await Core.load(["pages"]);
+    const t = text.trim();
+    const ok = await core.update("pages", pageId, { text_final: t, text_final_by: t ? who.role : "", text_final_at: t ? nowIso() : "" }, who.role);
+    refresh();
+    return ok ? { ok } : { ok, error: "That page just changed. Refresh to see it." };
+  } catch {
+    return { ok: false, error: "Couldn't reach the Sheet — try again in a minute." };
+  }
+}
+
+/** Takes back a picture's or the cover's OK: a done note that outranks the approval before it. */
+export async function withdrawApproval(productId: string, pageNumber: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  try {
+    const core = await Core.load(["requests"]);
+    const now = nowIso();
+    await core.append("requests", [{
+      request_id: `Q-${stamp()}-${Math.floor(Math.random() * 90 + 10)}`,
+      created_at: now, from: who.role, to: "orchestrator", product_id: productId, page_number: pageNumber,
+      kind: "note", body: pageNumber === "cover" ? "Cover approval withdrawn." : `Picture approval withdrawn for page ${pageNumber}.`, status: "done", updated_at: now, updated_by: who.role,
+    }]);
+    refresh();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Couldn't reach the Sheet — try again in a minute." };
+  }
+}
+
+/** Takes back her answer to the team's question; the question is open again. */
+export async function undoReply(requestId: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  const core = await Core.load(["requests"]);
+  const r = core.rows("requests").find((x) => x.request_id === requestId);
+  if (!r || r.reply_by !== who.role) return { ok: false, error: "That answer isn't yours to take back." };
+  const ok = await core.update("requests", requestId, { reply: "", reply_by: "", replied_at: "", status: "new" }, who.role);
+  refresh();
+  return ok ? { ok } : { ok, error: "The team already picked it up." };
+}
+
+/** Takes back a note she just sent, while the team hasn't started on it. */
+export async function withdrawMessage(requestId: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  const core = await Core.load(["requests"]);
+  const r = core.rows("requests").find((x) => x.request_id === requestId);
+  if (!r || r.from !== who.role) return { ok: false, error: "That note isn't yours to take back." };
+  if (r.status !== "new") return { ok: false, error: "The team already started on it. Send another note instead." };
+  const ok = await core.update("requests", requestId, { status: "wont_do" }, who.role);
+  refresh();
+  return ok ? { ok } : { ok, error: "The team already picked it up." };
+}
+
+/** Takes back her answer to a card (approve, done), while the backend hasn't acted on it. */
+export async function unanswerItem(itemId: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  const core = await Core.load(["mom_queue"]);
+  const m = core.rows("mom_queue").find((x) => x.item_id === itemId);
+  if (!m) return { ok: false, error: "That card is gone." };
+  if (m.processed_at) return { ok: false, error: "The team already acted on it. Send them a note instead." };
+  const ok = await core.update("mom_queue", itemId, { answer: "", mom_note: "", answered_at: "" }, who.role);
+  refresh();
+  return ok ? { ok } : { ok, error: "The team already acted on it." };
 }
 
 /**

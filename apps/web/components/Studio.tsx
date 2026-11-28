@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { answerItem, approveCover, approvePage, approveWords, replyRequest, sendMessage } from "@/app/actions";
+import { answerItem, approveCover, approvePage, approveWords, replyRequest, restorePageText, sendMessage, unanswerItem, undoReply, withdrawApproval, withdrawMessage } from "@/app/actions";
 import { bookMoments, teamSuggestion, type Moment } from "@/lib/spreads";
 import { Filmstrip, Lightbox, OpenBook, Pic, TurnButton, type Thumb } from "./book";
 import { Manuscript } from "./Manuscript";
@@ -13,6 +13,10 @@ export type Ask = { id: string; page: string; title: string; detail: string };
 export type Note = { id: string; page: string; text: string; at: string };
 export type Cover = { artId: string; approved: boolean; askId: string };
 type Mode = "pages" | "script" | "pictures";
+/** What the last tap did, in her words, and how to take it back (server first, then what's on screen). */
+export type Done = { label: string; undo: () => Promise<boolean>; revert?: () => void };
+/** Runs undo steps in order; false at the first one that fails. */
+const steps = async (fns: (() => Promise<{ ok: boolean }>)[]) => { for (const f of fns) if (!(await f().catch(() => FAIL)).ok) return false; return true; };
 type Stop =
   | { kind: "cover"; key: string; label: string }
   | { kind: "page"; key: string; label: string; m: Moment }
@@ -60,6 +64,9 @@ export function Studio({ productId, title, author, pages, approved, cover, asks,
   const [hers, setHers] = useState<Record<string, boolean>>({});
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState("");
+  // The bar at the bottom after every tap: what happened, and Undo for a few seconds.
+  const [last, setLast] = useState<(Done & { at: number; id: number }) | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   const stopOfAsk = useCallback((a: Ask) => stops.find((s) => s.kind === "page" && s.m.pages.some((p) => p.page_number === a.page))?.key ?? "cover", [stops]);
   const asksOn = (s: Stop) => asks.filter((a) => !answered[a.id] && stopOfAsk(a) === s.key);
@@ -126,6 +133,21 @@ export function Studio({ productId, title, author, pages, approved, cover, asks,
     const t = setTimeout(() => setToast(""), 3500);
     return () => clearTimeout(t);
   }, [toast]);
+  useEffect(() => {
+    if (!last || undoing) return;
+    const t = setTimeout(() => setLast(null), 9000);
+    return () => clearTimeout(t);
+  }, [last, undoing]);
+  /** After a tap: say what happened, offer Undo, and stay or move on. */
+  const did = (d: Done, at: number) => { setLast({ ...d, at, id: Date.now() }); router.refresh(); };
+  const takeBack = async () => {
+    if (!last) return;
+    setUndoing(true);
+    const ok = await last.undo();
+    setUndoing(false);
+    if (ok) { last.revert?.(); show(last.at); setLast(null); setToast("Undone ✓"); router.refresh(); }
+    else { setLast(null); setToast("Couldn't undo that. The team may already have it; send them a note."); }
+  };
 
   const thumbs: Thumb[] = stops.map((s) => s.kind === "cover" ? { key: s.key, label: "Cover", ids: [cover.artId], state: stateOf(s) }
     : s.kind === "end" ? { key: s.key, label: "Finish", ids: [], icon: left.length ? "⚑" : "✓" }
@@ -158,7 +180,7 @@ export function Studio({ productId, title, author, pages, approved, cover, asks,
       {mode === "script" && (
         <Manuscript productId={productId} title={title} moments={moments} canWrite={canWrite} rewriteSince={rewriteSince} scriptAskIds={scriptAskIds} wordLimit={wordLimit}
           facingWords={facingWords} onHers={(id) => setHers((h) => ({ ...h, [id]: true }))} onOpen={(key) => { setMode("pages"); show(stops.findIndex((s) => s.key === key)); }}
-          onApproved={() => { setToast("Sent to the team ✓"); router.refresh(); }} />
+          onApproved={(d) => did(d, i)} />
       )}
 
       {mode === "pictures" && (
@@ -178,29 +200,41 @@ export function Studio({ productId, title, author, pages, approved, cover, asks,
           </div>
 
           {stop.kind === "page" && (
-            <PageStop key={stop.key} productId={productId} m={stop.m} canWrite={canWrite} checked={stateOf(stop) === "done"} rewriteSince={rewriteSince} approvedPics={ok}
+            <PageStop key={`${stop.key}-${wordPage(stop.m).updated_at ?? ""}`} productId={productId} m={stop.m} canWrite={canWrite} checked={stateOf(stop) === "done"} rewriteSince={rewriteSince} approvedPics={ok}
               asks={asksOn(stop)} notes={notesOn(stop)} nav={nav} facing={facingWords(stop.m)} wordLimit={wordLimit}
-              onDone={(pics, pageId, askIds) => {
+              onDone={(pics, pageId, askIds, d) => {
                 setOk((o) => ({ ...o, ...Object.fromEntries(pics.map((n) => [n, true])) }));
                 setHers((h) => ({ ...h, [pageId]: true }));
                 afterAnswer(askIds);
-                router.refresh();
+                did({ ...d, revert: () => {
+                  setOk((o) => ({ ...o, ...Object.fromEntries(pics.map((n) => [n, false])) }));
+                  setHers((h) => ({ ...h, [pageId]: false }));
+                  setAnswered((a) => ({ ...a, ...Object.fromEntries(askIds.map((id) => [id, false])) }));
+                } }, i);
                 go(1);
               }}
-              onSent={(askIds) => { afterAnswer(askIds); setToast("Sent to the team ✓"); router.refresh(); go(1); }} />
+              onSent={(askIds, d) => { afterAnswer(askIds); did({ ...d, revert: () => setAnswered((a) => ({ ...a, ...Object.fromEntries(askIds.map((id) => [id, false])) })) }, i); go(1); }} />
           )}
           {stop.kind === "cover" && (
             <CoverStop productId={productId} title={title} author={author} cover={{ ...cover, approved: !!ok.cover }} canWrite={canWrite} asks={asksOn(stop)} notes={notesOn(stop)} nav={nav}
-              onDone={(askIds) => { setOk((o) => ({ ...o, cover: true })); afterAnswer(askIds); router.refresh(); go(1); }}
-              onSent={(askIds) => { afterAnswer(askIds); setToast("Sent to the team ✓"); router.refresh(); go(1); }} />
+              onDone={(askIds, d) => { setOk((o) => ({ ...o, cover: true })); afterAnswer(askIds); did({ ...d, revert: () => { setOk((o) => ({ ...o, cover: cover.approved })); setAnswered((a) => ({ ...a, ...Object.fromEntries(askIds.map((id) => [id, false])) })); } }, i); go(1); }}
+              onSent={(askIds, d) => { afterAnswer(askIds); did({ ...d, revert: () => setAnswered((a) => ({ ...a, ...Object.fromEntries(askIds.map((id) => [id, false])) })) }, i); go(1); }} />
           )}
           {stop.kind === "end" && (
             <EndStop productId={productId} left={left} canWrite={canWrite} nav={nav} scriptAsks={scriptAskIds.length}
               drafts={moments.map(wordPage).filter((p) => words(p) && !p.text_final && !hers[p.page_id]).map((p) => p.page_number)}
-              onOpen={(key) => show(stops.findIndex((s) => s.key === key))} onApproved={() => { setToast("Sent to the team ✓"); router.refresh(); }} />
+              onOpen={(key) => show(stops.findIndex((s) => s.key === key))} onApproved={(d) => did(d, i)} />
           )}
 
           <Filmstrip thumbs={thumbs} current={i} onPick={show} />
+        </div>
+      )}
+
+      {last && (
+        <div role="status" className="fixed inset-x-3 bottom-[calc(5.2rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-full bg-[#221c1a] py-2 pl-5 pr-2 text-white shadow-[0_16px_32px_-12px_rgb(0_0_0/0.6)] md:bottom-6">
+          <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-sm font-bold">✓</span>
+          <span className="min-w-0 flex-1 truncate text-[15px]">{last.label}</span>
+          <button type="button" onClick={takeBack} disabled={undoing} className="min-h-10 shrink-0 rounded-full bg-white/15 px-4 text-[15px] font-semibold hover:bg-white/25 disabled:opacity-50">{undoing ? "Undoing…" : "Undo"}</button>
         </div>
       )}
     </div>
@@ -263,7 +297,7 @@ function Actions({ canWrite, pending, yes, onYes, no, onNo, asking, askLabel, as
 function PageStop({ productId, m, canWrite, checked, rewriteSince, approvedPics, asks, notes, nav, facing, wordLimit, onDone, onSent }: {
   productId: string; m: Moment; canWrite: boolean; checked: boolean; rewriteSince: string; approvedPics: Record<string, boolean>; asks: Ask[]; notes: Note[]; nav: Nav;
   facing: number; wordLimit: number;
-  onDone: (approvedPages: string[], pageId: string, askIds: string[]) => void; onSent: (askIds: string[]) => void;
+  onDone: (approvedPages: string[], pageId: string, askIds: string[], d: Done) => void; onSent: (askIds: string[], d: Done) => void;
 }) {
   const page = wordPage(m);
   const w = usePageWords(page, canWrite);
@@ -290,24 +324,40 @@ function PageStop({ productId, m, canWrite, checked, rewriteSince, approvedPics,
 
   const looksGood = (value = w.text, again = false, answer = "Looks good.") => start(async () => {
     setMsg("");
+    const before = w.saved; // her words on file before this tap ("" = the team's draft)
     if (!(await w.save(value, again))) { setMsg(TRY_AGAIN); return; }
-    for (const p of drawn.filter((p) => !approvedPics[p.page_number])) {
-      const r = await approvePage(productId, p.page_number, "picture").catch(() => FAIL);
+    const newPics = drawn.filter((p) => !approvedPics[p.page_number]).map((p) => p.page_number);
+    for (const n of newPics) {
+      const r = await approvePage(productId, n, "picture").catch(() => FAIL);
       if (!r.ok) { setMsg(TRY_AGAIN); return; }
     }
     for (const a of asks) {
       const r = await replyRequest(a.id, answer).catch(() => FAIL);
       if (!r.ok) { setMsg(TRY_AGAIN); return; }
     }
-    onDone(drawn.map((p) => p.page_number), page.page_id, asks.map((a) => a.id));
+    const wordsChanged = value.trim() !== before;
+    onDone(drawn.map((p) => p.page_number), page.page_id, asks.map((a) => a.id), {
+      label: `${where[0].toUpperCase()}${where.slice(1)}: ${wordsChanged ? "your words saved" : "checked"}${newPics.length ? ", picture approved" : ""}`,
+      undo: () => steps([
+        ...(wordsChanged ? [() => restorePageText(page.page_id, before)] : []),
+        ...newPics.map((n) => () => withdrawApproval(productId, n)),
+        ...asks.map((a) => () => undoReply(a.id)),
+      ]),
+    });
   });
 
   // With a question open on the page, what she types is her answer to it; otherwise it's a change for the team.
   const send = () => start(async () => {
-    const r = asks.length
-      ? await replyRequest(asks[0].id, what.trim()).catch(() => FAIL)
+    const ask = asks[0];
+    const r: { ok: boolean; id?: string } = ask
+      ? await replyRequest(ask.id, what.trim()).catch(() => FAIL)
       : await sendMessage({ kind: "change", productId, pageNumber: m.pages[0].page_number, body: `Change for ${where}: ${what.trim()}` }).catch(() => FAIL);
-    if (r.ok) { setWhat(""); setAsking(false); onSent(asks.slice(0, 1).map((a) => a.id)); } else setMsg(TRY_AGAIN);
+    if (!r.ok) { setMsg(TRY_AGAIN); return; }
+    setWhat(""); setAsking(false);
+    onSent(ask ? [ask.id] : [], {
+      label: ask ? "Your answer went to the team" : "Your note went to the team",
+      undo: () => (ask ? undoReply(ask.id) : r.id ? withdrawMessage(r.id) : Promise.resolve(FAIL)).then((x) => x.ok),
+    });
   });
 
   return (
@@ -315,7 +365,7 @@ function PageStop({ productId, m, canWrite, checked, rewriteSince, approvedPics,
       {asks.length > 0 && <div className="flex flex-col gap-2 md:hidden">{asks.map((a) => <TeamAsk key={a.id} a={a} />)}</div>}
       <OpenBook {...nav} onSwipe fold={m.spread ? 32 : 50} crease={m.spread ? 66 : 50}
         left={
-          <div className="flex h-full flex-col gap-3 overflow-y-auto p-5 md:p-[7%]">
+          <div className="flex h-full flex-col gap-3 p-5 md:p-[7%]">
             <div className="hidden flex-col gap-3 md:flex">{asks.map((a) => <TeamAsk key={a.id} a={a} />)}</div>
             <div className="flex flex-1 flex-col justify-center">
               <textarea ref={box} value={w.text} onChange={(e) => { w.setText(e.target.value); setMsg(""); }} disabled={!canWrite} rows={2} spellCheck
@@ -337,13 +387,15 @@ function PageStop({ productId, m, canWrite, checked, rewriteSince, approvedPics,
             </div>
           </div>
         }
-        right={
-          <button type="button" onClick={() => drawn.length && setZoom(true)} aria-label="See the picture large" className={`flex h-full w-full items-center ${drawn.length ? "cursor-zoom-in" : "cursor-default"}`}>
+        right={drawn.length ? (
+          <button type="button" onClick={() => setZoom(true)} aria-label="See the picture large" className="flex h-full w-full cursor-zoom-in items-center">
             {m.spread
               ? <span className="grid w-full grid-cols-2">{m.pages.map((p) => <Pic key={p.page_id} id={p.art_id} className="aspect-square w-full" />)}</span>
               : <Pic id={m.pages[0].art_id} className="aspect-square w-full md:aspect-auto md:h-full" />}
           </button>
-        } />
+        ) : (
+          <PictureIdea productId={productId} page={m.pages[0].page_number} where={where} plan={page.art_brief ?? ""} canWrite={canWrite} onSent={(d) => onSent([], d)} />
+        )} />
       {zoom && <Lightbox ids={drawn.map((p) => p.art_id)} onClose={() => setZoom(false)} />}
 
       <Actions canWrite={canWrite} pending={pending} msg={msg}
@@ -360,7 +412,7 @@ function PageStop({ productId, m, canWrite, checked, rewriteSince, approvedPics,
 
 function CoverStop({ productId, title, author, cover, canWrite, asks, notes, nav, onDone, onSent }: {
   productId: string; title: string; author: string; cover: Cover; canWrite: boolean; asks: Ask[]; notes: Note[]; nav: Nav;
-  onDone: (askIds: string[]) => void; onSent: (askIds: string[]) => void;
+  onDone: (askIds: string[], d: Done) => void; onSent: (askIds: string[], d: Done) => void;
 }) {
   const [msg, setMsg] = useState("");
   const [asking, setAsking] = useState(false);
@@ -370,20 +422,34 @@ function CoverStop({ productId, title, author, cover, canWrite, asks, notes, nav
 
   const looksGood = () => start(async () => {
     setMsg("");
-    const steps: (() => Promise<{ ok: boolean }>)[] = [];
-    if (cover.artId && !cover.approved) steps.push(() => approveCover(productId));
-    if (cover.askId) steps.push(() => answerItem(cover.askId, "Approve"));
-    for (const a of asks) steps.push(() => replyRequest(a.id, "Looks good."));
-    for (const step of steps) if (!(await step().catch(() => FAIL)).ok) { setMsg(TRY_AGAIN); return; }
-    onDone(asks.map((a) => a.id));
+    const approving = !!cover.artId && !cover.approved;
+    const todo: (() => Promise<{ ok: boolean }>)[] = [];
+    if (approving) todo.push(() => approveCover(productId));
+    if (cover.askId) todo.push(() => answerItem(cover.askId, "Approve"));
+    for (const a of asks) todo.push(() => replyRequest(a.id, "Looks good."));
+    if (!(await steps(todo))) { setMsg(TRY_AGAIN); return; }
+    onDone(asks.map((a) => a.id), {
+      label: approving ? "Front cover approved" : "Front cover checked",
+      undo: () => steps([
+        ...(approving ? [() => withdrawApproval(productId, "cover")] : []),
+        ...(cover.askId ? [() => unanswerItem(cover.askId)] : []),
+        ...asks.map((a) => () => undoReply(a.id)),
+      ]),
+    });
   });
 
   const send = () => start(async () => {
     const text = what.trim();
-    const r = asks.length ? await replyRequest(asks[0].id, text).catch(() => FAIL)
+    const ask = asks[0];
+    const r: { ok: boolean; id?: string } = ask ? await replyRequest(ask.id, text).catch(() => FAIL)
       : cover.askId ? await answerItem(cover.askId, "Changes", text).catch(() => FAIL)
       : await sendMessage({ kind: "change", productId, pageNumber: "cover", body: `Change for the front cover: ${text}` }).catch(() => FAIL);
-    if (r.ok) { setWhat(""); setAsking(false); onSent(asks.slice(0, 1).map((a) => a.id)); } else setMsg(TRY_AGAIN);
+    if (!r.ok) { setMsg(TRY_AGAIN); return; }
+    setWhat(""); setAsking(false);
+    onSent(ask ? [ask.id] : [], {
+      label: ask ? "Your answer went to the team" : "Your note went to the team",
+      undo: () => (ask ? undoReply(ask.id) : cover.askId ? unanswerItem(cover.askId) : r.id ? withdrawMessage(r.id) : Promise.resolve(FAIL)).then((x) => x.ok),
+    });
   });
 
   return (
@@ -391,7 +457,7 @@ function CoverStop({ productId, title, author, cover, canWrite, asks, notes, nav
       {asks.length > 0 && <div className="flex flex-col gap-2 md:hidden">{asks.map((a) => <TeamAsk key={a.id} a={a} />)}</div>}
       <OpenBook {...nav} onSwipe
         left={
-          <div className="flex h-full flex-col gap-3 overflow-y-auto p-5 md:p-[7%]">
+          <div className="flex h-full flex-col gap-3 p-5 md:p-[7%]">
             <div className="hidden flex-col gap-3 md:flex">{asks.map((a) => <TeamAsk key={a.id} a={a} />)}</div>
             <div className="flex flex-1 flex-col justify-center text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#a3957b]">The front cover</p>
@@ -419,14 +485,17 @@ function CoverStop({ productId, title, author, cover, canWrite, asks, notes, nav
 }
 
 function EndStop({ productId, left, drafts, scriptAsks, canWrite, nav, onOpen, onApproved }: {
-  productId: string; left: Stop[]; drafts: string[]; scriptAsks: number; canWrite: boolean; nav: Nav; onOpen: (key: string) => void; onApproved: () => void;
+  productId: string; left: Stop[]; drafts: string[]; scriptAsks: number; canWrite: boolean; nav: Nav; onOpen: (key: string) => void; onApproved: (d: Done) => void;
 }) {
   const [msg, setMsg] = useState("");
   const [sent, setSent] = useState(false);
+  const [sure, setSure] = useState(false);
   const [pending, start] = useTransition();
   const approve = () => start(async () => {
-    const r = await approveWords(productId).catch(() => FAIL);
-    if (r.ok) { setSent(true); onApproved(); } else setMsg(TRY_AGAIN);
+    const r: { ok: boolean; ids?: string[] } = await approveWords(productId).catch(() => FAIL);
+    if (!r.ok) { setMsg(TRY_AGAIN); return; }
+    setSent(true); setSure(false);
+    onApproved({ label: "The words went to the team as final", undo: async () => { const ok = await steps((r.ids ?? []).map((id) => () => unanswerItem(id))); if (ok) setSent(false); return ok; } });
   });
   return (
     <OpenBook {...nav} onSwipe
@@ -448,8 +517,20 @@ function EndStop({ productId, left, drafts, scriptAsks, canWrite, nav, onOpen, o
           {sent ? <p className="text-[17px] font-semibold text-emerald-800">Thank you. The team takes it from here.</p>
             : scriptAsks > 0 && canWrite ? (
               <>
-                <p className="text-[15px] text-[#5d5340]">When the words are the way you want them:</p>
-                <button type="button" disabled={pending} onClick={approve} className="min-h-14 rounded-full bg-emerald-700 px-7 text-[16px] font-semibold text-white shadow-[0_8px_18px_-10px_rgb(4_120_87/0.9)] hover:bg-emerald-800 disabled:opacity-50">{pending ? "Saving…" : "✓ I'm happy with the words"}</button>
+                {sure ? (
+                  <>
+                    <p className="text-[15px] font-semibold text-[#3f362c]">This tells the team your words are final. Ready?</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button type="button" disabled={pending} onClick={approve} className="min-h-12 rounded-full bg-emerald-700 px-6 text-[15px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">{pending ? "Saving…" : "Yes, they're final"}</button>
+                      <button type="button" disabled={pending} onClick={() => setSure(false)} className="min-h-12 rounded-full bg-white px-6 text-[15px] font-semibold ring-1 ring-black/10">Not yet</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-[15px] text-[#5d5340]">When the words are the way you want them:</p>
+                    <button type="button" disabled={pending} onClick={() => setSure(true)} className="min-h-14 rounded-full bg-emerald-700 px-7 text-[16px] font-semibold text-white shadow-[0_8px_18px_-10px_rgb(4_120_87/0.9)] hover:bg-emerald-800 disabled:opacity-50">✓ I&apos;m happy with the words</button>
+                  </>
+                )}
                 {drafts.length > 0 && <p className="text-xs text-amber-800">Page{drafts.length > 1 ? "s" : ""} {drafts.join(", ")} {drafts.length > 1 ? "are" : "is"} still the team&apos;s draft. Only your words get printed.</p>}
               </>
             ) : <p className="text-[15px] text-[#5d5340]">{left.length ? "Tap a page to finish it. Everything you've done so far is saved." : "Nothing else to do here. The team is working on the rest."}</p>}
@@ -486,6 +567,43 @@ function Gallery({ stops, cover, stateOf, picsOk, onOpen }: { stops: Stop[]; cov
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * A page with no picture yet (a new book): the right page is where she says what the picture
+ * should show, in her own words. It goes to the team as a picture note for that page (they write
+ * it into the picture plan), and she can take it back with Undo.
+ */
+function PictureIdea({ productId, page, where, plan, canWrite, onSent }: {
+  productId: string; page: string; where: string; plan: string; canWrite: boolean; onSent: (d: Done) => void;
+}) {
+  const [idea, setIdea] = useState("");
+  const [msg, setMsg] = useState("");
+  const [pending, start] = useTransition();
+  // The team's plan, without its notes to the artist (canon ids, text zones): just the scene.
+  const scene = plan.replace(/\([^)]*\)/g, "").split(/(?<=\.)\s/)[0]?.trim() ?? "";
+  const send = () => start(async () => {
+    const r: { ok: boolean; id?: string } = await sendMessage({ kind: "change", productId, pageNumber: page, body: `Picture idea for ${where}: ${idea.trim()}` }).catch(() => FAIL);
+    if (!r.ok) { setMsg(TRY_AGAIN); return; }
+    setIdea("");
+    onSent({ label: "Your picture idea went to the team", undo: () => (r.id ? withdrawMessage(r.id) : Promise.resolve(FAIL)).then((x) => x.ok) });
+  });
+  return (
+    <div className="flex h-full min-h-64 flex-col justify-center gap-3 bg-[#f3ebdc] p-5 md:p-[7%]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a3957b]">No picture yet</p>
+      {scene && !/^NO TEXT/i.test(plan) && <p className="font-serif text-[15px] italic leading-snug text-[#7a6f5c]">The team plans: {scene}</p>}
+      {canWrite ? (
+        <>
+          <label htmlFor={`idea-${page}`} className="text-[15px] font-semibold text-[#3f362c]">What should the picture show?</label>
+          <textarea id={`idea-${page}`} value={idea} onChange={(e) => { setIdea(e.target.value); setMsg(""); }} rows={3}
+            placeholder="e.g. Miss Marilyn waving from the plane window, Grandma waving back"
+            className="w-full resize-none rounded-xl border border-black/10 bg-white/90 p-3 text-[16px] leading-relaxed outline-none focus:border-orange-400" />
+          <button type="button" disabled={pending || !idea.trim()} onClick={send} className="min-h-11 self-start rounded-full bg-[var(--ink)] px-5 text-[15px] font-semibold text-white disabled:opacity-40">{pending ? "Sending…" : "Send to the artist"}</button>
+          {msg && <p role="alert" className="text-sm text-red-700">{msg}</p>}
+        </>
+      ) : <p className="text-sm text-[#8d826f]">Being drawn.</p>}
     </div>
   );
 }

@@ -295,6 +295,17 @@ final OK. `/build` still exists for Kyle; for Clara it and `/books/[id]` redirec
   team is on it" until the team closes it.
 - **The panel counts words.** Two facing pages over the format's limit (`maxWordsPerSpread`) say so
   on the page, so the team doesn't have to ask.
+- **Every tap says what it did and can be undone** (2026-11-28, after Clara's first full pass): a
+  dark bar at the bottom, "Page 6: your words saved, picture approved · Undo", for about nine
+  seconds. Undo puts her words back as they were (even to the team's draft), writes a "Picture
+  approval withdrawn" or "Cover approval withdrawn" note that outranks the approval, reopens a
+  question she answered, withdraws a note the team hasn't started, or un-answers a card the backend
+  hasn't acted on (`restorePageText`, `withdrawApproval`, `undoReply`, `withdrawMessage`,
+  `unanswerItem` in `app/actions.ts`).
+- **"I'm happy with the words" asks once more** ("This tells the team your words are final.
+  Ready?") and then offers Undo; it answers only story tasks still waiting on her.
+- **A page with many words makes the book taller**, never cuts them off or scrolls inside the page
+  (page 24 on 2026-11-28).
 - **One "I'm happy with the words"** on the Finish stop and under the script answers every open
   story ask for the book (`approveWords`), so two rewrites waiting at once are one tap.
 - **Read the book is the print file.** Page 1 alone on the right facing the blank inside cover,
@@ -323,6 +334,25 @@ exact pages KDP gets.
 
 Still to do: the cover wrap from the same idea (front, spine, back), and a proof copy from KDP before
 publishing.
+
+## 18. How a book gets made (Kyle, 2026-11-28, after Clara finished Book 1)
+
+1. **Idea.** Clara jots it in Ideas. The Orchestrator turns it into a book plan.
+2. **First script, in her voice.** The story writer drafts it from her earlier books' final words
+   (producer agent, "Write in Clara's voice"; `docs/knowledge/story.md` "Clara's voice"). It
+   arrives in Words & pictures → Script, with no pictures yet.
+3. **She makes it hers.** Script view, or Edit pages, where a page with no picture has a box on the
+   right: "What should the picture show?" Her idea goes to the artist as a picture note for that
+   page, with Undo. Then "I'm happy with the words".
+4. **Pictures.** Sketches, then her Looks good page by page, then finals within Kyle's cap.
+5. **Polish.** One quality and grammar pass on her words (a "polish" story task): spelling,
+   punctuation, capitals and quote marks only, offered page by page as "Use the new words / Keep my
+   words".
+6. **Read the book.** She reads the print pages cover to cover and gives the final OK; the interior
+   PDF is made from the same pages (`npm run layout -- <id> --final`).
+
+Book 2 (Miss Marilyn Flies to See Her Grandparents, MM-B01, paused) starts at step 2: its old
+script is rewritten in Book 1's voice before any pictures.
 
 ## Rules kept
 

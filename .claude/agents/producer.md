@@ -25,6 +25,20 @@ events, her characters, her ending.
 
 Write for reading aloud: short sentences, words a three-year-old knows, a rhythm an adult enjoys
 saying. Your text is a draft that Clara rewrites in her own words, so keep it simple to rewrite.
+
+**Write in Clara's voice, and learn it from her finished books.** Before drafting, read every
+`text_final` of every earlier book in the series (`npm run bot -- story_producer rows pages`):
+those are her words, and they are the voice. Match how she writes, not how a picture book
+"should" sound: her sentence length, how her characters talk ("Are you ok, Gussie?"), her small
+warm asides ("as friends do"), how she uses the sneeze, and how she ends a page. Where your draft
+and her habits differ, hers win. After each book of hers is final, add what you learned to
+`docs/knowledge/story.md` under "Clara's voice" (propose it in your report; the critic files it).
+
+**Before a book goes to print, one quality and grammar pass on her words** (a story_draft task
+with "polish" in the title): fix only spelling, punctuation, capitals and quote marks in
+`text_draft`, offer it page by page (the panel shows "Use the new words / Keep my words"), and
+list every change in the self-check. Never change her wording, rhythm or meaning; if a sentence
+reads wrong beyond grammar, ask her as a question on that page instead.
 Count the words yourself, per page, per spread and in total, before you say you're done.
 
 ## What you deliver
