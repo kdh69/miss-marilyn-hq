@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Andika, Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 import { SideNav, TabBar } from "@/components/Nav";
 import { AccountSheet } from "@/components/AccountSheet";
@@ -8,6 +9,11 @@ import { viewer } from "@/lib/viewer";
 import { familySignOut } from "@/app/actions";
 import { SystemBanner } from "@/components/SystemBanner";
 import { getSnapshot, needsYou } from "@/lib/data";
+
+// Inter: controls. Newsreader: titles and her words. Andika: the book's print font, for the read-through.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const newsreader = Newsreader({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-newsreader", display: "swap" });
+const andika = Andika({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-andika", display: "swap" });
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -31,14 +37,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Badges: each ask counts on the page where it's done (its step), and in total on Overview.
   const badges: Record<string, number> = {};
   if (s) for (const n of needsYou(s, v.view)) {
-    const path = n.href.split("?")[0];
+    const at = n.href.split("?")[0];
+    const path = v.view === "mom" && at === "/build" ? "/review" : at;
     if (path !== "/") badges[path] = (badges[path] ?? 0) + 1;
     badges["/"] = (badges["/"] ?? 0) + 1;
   }
   if (v.view === "kyle" && s) badges["/inbox"] = s.requests.filter((r) => r.to === "kyle" && !r.reply && !["done", "wont_do"].includes(r.status)).length;
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${newsreader.variable} ${andika.variable}`}>
       <body>
         <div className="orbs" aria-hidden>
           <span style={{ width: 420, height: 420, left: -120, top: -120, background: "rgb(249 115 22 / 0.45)" }} />
@@ -57,9 +64,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <AccountSheet name={name} view={toggleView} tabs={v.view} canSwitch={v.canSwitch} preview={preview} family={family} signOut={preview ? undefined : doSignOut} />
         </header>
 
-        <div className="mx-auto flex max-w-6xl flex-col md:flex-row md:gap-6 md:p-6">
+        <div className="mx-auto flex max-w-7xl flex-col md:flex-row md:gap-6 md:p-6">
           {/* Desktop sidebar */}
-          <aside className="glass hidden rounded-3xl p-4 md:sticky md:top-6 md:flex md:h-[calc(100vh-3rem)] md:w-60 md:shrink-0 md:flex-col">
+          <aside className="glass hidden rounded-3xl p-4 md:sticky md:top-6 md:flex md:h-[calc(100vh-3rem)] md:w-64 md:shrink-0 md:flex-col">
             <p className="text-[15px] font-semibold">Miss Marilyn</p>
             <p className="mb-4 text-xs text-[var(--quiet)]">{hq}</p>
             <SideNav view={v.view} badges={badges} />

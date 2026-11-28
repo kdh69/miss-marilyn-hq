@@ -110,9 +110,12 @@ export function sample(): Snapshot {
       { item_id: "M-T-0019-1", task_id: "T-0019", item_type: "rewrite", summary: "Book 1 story: make the words yours", qc_summary: "Story is 410 words, reads at age 4–6. Ready for your voice.", preview_url: "", requested_at: ago(20), answer: "", processed_at: "" },
       { item_id: "M-T-0016-1", task_id: "T-0016", item_type: "photos", summary: "Send 5 photos of Miss M playing", qc_summary: "", preview_url: "", requested_at: ago(28), answer: "", processed_at: "" },
     ]),
-    pages: OLLIE_TEXT.map((text_draft, i) => ({
+    // Pages 6–7 share one two-page picture: the words sit on page 6, page 7 has none.
+    pages: OLLIE_TEXT.map((line, i) => ({
       page_id: `OL-B01-P${String(i + 1).padStart(2, "0")}`, product_id: "OL-B01", page_number: String(i + 1),
-      text_draft, art_brief: OLLIE_ART[i], characters: i === 5 || i === 6 ? "Ollie, Grandpa" : "Ollie, Mama, Papa", art_asset_id: "",
+      text_draft: i === 5 ? `${line}\n${OLLIE_TEXT[6]}` : i === 6 ? "" : line,
+      art_brief: i === 5 ? `Two-page picture with p7: ${OLLIE_ART[5]}. Text zone: left column.` : i === 6 ? "NO TEXT. Right half of the two-page picture with p6." : i === 2 ? `${OLLIE_ART[i]}. Text zone: top band.` : OLLIE_ART[i],
+      characters: i === 5 || i === 6 ? "Ollie, Grandpa" : "Ollie, Mama, Papa", art_asset_id: "",
       text_final: ["Ollie the otter lived where the river bends and the cattails wave.", "", "", "Was there room on the rock for one more otter? Ollie wasn't so sure."][i] ?? "",
       text_final_by: i === 0 || i === 3 ? "mom" : "", text_final_at: "", updated_at: "",
     })) as Row[],
@@ -124,6 +127,9 @@ export function sample(): Snapshot {
       { request_id: "Q-05", created_at: ago(70), from: "orchestrator", to: "mom", product_id: "OL-B01", kind: "question", body: "Should Grandpa Otter wear glasses?", status: "done", reply: "Yes! Little round ones.", reply_by: "mom" },
       { request_id: "Q-06", created_at: ago(10), from: "mom", to: "orchestrator", product_id: "OL-B01", page_number: "1", kind: "note", body: "Picture approved for page 1.", status: "done", reply: "" },
       { request_id: "Q-07", created_at: ago(4), from: "mom", to: "orchestrator", product_id: "OL-B01", page_number: "1", kind: "note", body: "Layout approved for page 1.", status: "done", reply: "" },
+      // The team's questions sit on the page they're about: a short line first, then the detail.
+      { request_id: "R-0001", created_at: ago(6), from: "orchestrator", to: "mom", product_id: "OL-B01", page_number: "cover", kind: "question", body: "The front cover: is this the one?\nIt's the sketch Kyle liked best. Looks good means yes.", status: "new", reply: "" },
+      { request_id: "R-0002", created_at: ago(5), from: "orchestrator", to: "mom", product_id: "OL-B01", page_number: "4", kind: "question", body: "Page 4: keep \"one more otter\"?\nThe same three words end page 11 too. Looks good keeps both.", status: "new", reply: "" },
     ]),
     research: rows([
       { research_id: "R-01", date: day(), topic: "Sibling printables", research_type: "trend", finding: "Searches for new-sibling activity pages are rising this month.", numbers: "+38% in 30 days", confidence: "med", suggested_action: "A Big Sibling activity pack to sell next to the Ollie book", status: "new" },
@@ -187,13 +193,14 @@ export function sample(): Snapshot {
       { ts: ago(40), actor: "mom", task_id: "T-0010", from_status: "awaiting_mom", to_status: "approved", message: "Love the cover!" },
       { ts: ago(41), actor: "backend", task_id: "T-0010", from_status: "approved", to_status: "done", message: "" },
     ]),
-    // Pages 1–8 of Ollie are drawn (placeholder pictures in sample mode); 9–12 are still being drawn.
-    assets: rows(Array.from({ length: 8 }, (_, i) => {
+    // Pages 1–8 of Ollie are drawn (placeholder pictures in sample mode); 9–12 are still being drawn. The cover is drawn too.
+    assets: rows([...Array.from({ length: 8 }, (_, i) => {
       const n = String(i + 1);
       return { asset_id: `OL-B01-ART-${n}`, task_id: "T-0002", product_id: "OL-B01", asset_type: "page_art", page_number: n, version: "1",
         file_url: `https://drive.google.com/file/d/sample-art-ollie-book-page-${n.padStart(2, "0")}/view`, file_name: `OL-B01 page ${n}`,
         rights_source: "AI", status: "final", created_at: ago(48), updated_at: ago(48) };
-    })), transactions, costs,
+    }), { asset_id: "OL-B01-COVER-1", task_id: "T-0010", product_id: "OL-B01", asset_type: "cover_art", page_number: "", version: "1",
+      file_url: "https://drive.google.com/file/d/sample-art-ollie-book-cover-12/view", file_name: "OL-B01 cover", rights_source: "AI", status: "final", created_at: ago(40), updated_at: ago(40) }]), transactions, costs,
     config: rows([{ key: "daily_bot_cap_usd", value: "15" }, { key: "daily_qc_cap_usd", value: "5" }, { key: "system_status", value: "RUN" }]),
   } as Snapshot;
 }

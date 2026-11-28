@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { viewer } from "@/lib/viewer";
 import { BookWorkspace } from "@/components/BookWorkspace";
 import { MessageBox } from "@/components/MessageBox";
@@ -14,6 +14,8 @@ export default async function Book({ params, searchParams }: { params: Promise<{
   const [s, v] = await Promise.all([getSnapshot(), viewer()]);
   const book = s.products.find((p) => p.product_id === id);
   if (!book) notFound();
+  // Clara writes in one place: Words & pictures. This page is the family's and Kyle's view of a book.
+  if (v.view === "mom") redirect(`/script?book=${id}${startPage ? `&page=${encodeURIComponent(startPage)}` : ""}`);
   const st = bookStage(s, id);
   const requests = s.requests.filter((r) => r.product_id === id).reverse();
   const thread = requests.filter((r) => !r.page_number);

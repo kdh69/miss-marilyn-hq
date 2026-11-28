@@ -56,12 +56,33 @@ the default owner (leave `owner` out and the command fills it in). Write rows wi
   { "tab": "tasks", "set": { "product_id": "MM-B02", "task_type": "art_cover", "title": "Front cover art",
     "brief": "…", "input_refs": "A-T0025-01, A-T0039-51", "priority": "P1", "due_date": "2026-11-20" } },
   { "tab": "requests", "id": "Q-20261110153000-42", "set": { "status": "in_progress", "task_id": "T-0040" } },
-  { "tab": "requests", "set": { "to": "mom", "product_id": "MM-B02", "body": "One-sentence question?" } }
+  { "tab": "requests", "set": { "to": "mom", "product_id": "MM-B02", "page_number": "22",
+    "body": "Pages 22–23: too many words\nYour words here come to 78 and about 50 fit. Trim them on the page, or tell us what to cut." } }
 ]
 ```
 
 New tasks get the next `T-####` and status todo from the command, which prints the IDs; when a
 request needs the new task's ID, write the task first and the request in a second `apply`.
+
+## Asking Clara
+
+The panel puts your question on the page it is about, in Words & pictures, as a note on that page.
+Her two buttons there answer it: **Looks good** replies "Looks good." and **Answer the team** sends
+what she types as the reply. Home shows only the first line. So write it for that:
+
+- `product_id` always. `page_number` is the page (`"22"`; the left page of a two-page picture),
+  `"cover"` for the front cover, or empty for the whole book (it then shows on the cover).
+- Line 1 of `body` is what to look at or do, at most 8 words, starting with the page: `Pages 22–23:
+  too many words`, `Front cover: is this the one?`, `Page 24: write three true sentences`.
+- Line 2 (after a line break) is one or two short sentences: why, or what her choices are. Word it
+  so that Looks good means yes, or keep it as it is.
+- Never say where to tap, which screen to open or how to reply: she is already on the page. No task
+  IDs, asset IDs or file names.
+- At most three open at a time. Anything she can settle by looking at a page (its words, its
+  picture, a page to cut) needs no question: her buttons on that page already cover it.
+- Her reply is an instruction. Act on all of it, even the part about something else on that page.
+- Too many words on two facing pages needs no question either: the panel counts them and tells her
+  on the page.
 
 ## Limits
 
@@ -88,7 +109,7 @@ T-0040
 FOR KYLE
 - <anything only Kyle can decide or unblock>
 WAITING ON CLARA
-- T-0038 script (her card is on the Script step)
+- T-0038 script (Words & pictures, her last button there)
 ```
 
 List a task under DISPATCH only if its owner can act on it now. If nothing can move, say so in one line.

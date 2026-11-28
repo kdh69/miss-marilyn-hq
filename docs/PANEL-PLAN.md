@@ -254,6 +254,56 @@ Illustrations (approve pictures and the cover) → Building (approve each finish
 layout) → Full book review (read it, final OK) → published. Every approval is hers; nothing
 publishes without the final OK.
 
+## 16. The studio (2026-11-28): how Clara makes a book, and the one place she does it
+
+Sections 12 to 15 gave every step its own page. In use that was too many places: Clara couldn't
+tell Building from Full book review, the team's questions read like instructions for the website,
+and the cover wasn't a page she could open. This replaces them for her view. Kyle's ask: it should
+feel like book-writing software he could sell.
+
+**How she makes a book, and where:**
+
+| What she does | Where | What she sees |
+| --- | --- | --- |
+| Has an idea | Ideas | a box to type in |
+| Writes the words | Words & pictures → **Script** | only the words, every page down one sheet; saves as she types |
+| Goes through the pages | Words & pictures → **Edit pages** | the open book: words left, picture right, the front cover first; two buttons |
+| Looks over the pictures | Words & pictures → **Pictures** | every picture at once; tap one to open its page |
+| Reads the finished book, gives the final OK | **Read the book** | the book as it opens in a reader's hands, words on the pictures |
+| Shares it | Social (and Launch under More) | posts ready to paste |
+
+Her menu is Home · Ideas · Words & pictures · Read the book · Social. Building has no tab of
+hers: it is the team's work, and its one decision (the layout) sits on Read the book with the
+final OK. `/build` still exists for Kyle; for Clara it and `/books/[id]` redirect.
+
+**Rules of the studio** (`components/Studio.tsx`, `Manuscript.tsx`, `BookReader.tsx`, `book.tsx`):
+
+- **The book never moves.** The open book keeps the shape of two square pages whatever is on
+  them, the arrows sit beside it and the buttons under it, so turning a page changes nothing else
+  on screen. Nothing scrolls the window to the top.
+- **One strip of pages, the cover first**, then every page or two-page picture, then Finish. A
+  green tick is checked, an orange dot is waiting on her. The address keeps the page
+  (`/script?book=MM-B02&page=22`), so a link from Home lands on it.
+- **Two buttons everywhere:** Looks good (the words become hers, the picture is approved, the
+  team's question on that page is answered) and Something's wrong (one box). The cover works the
+  same way (`approveCover`: a "Cover approved." note under page `cover`).
+- **The team's questions sit on the page they're about.** A question is a short first line plus a
+  sentence of detail (`askParts` in `lib/labels.ts`; the Orchestrator's file says how to write
+  one). Home lists the first line only and opens that page. With a question open, Looks good
+  replies "Looks good." and the second button becomes Answer the team.
+- **Her notes come back to her:** a change she asked for shows on that page as "You asked: … · the
+  team is on it" until the team closes it.
+- **The panel counts words.** Two facing pages over the format's limit (`maxWordsPerSpread`) say so
+  on the page, so the team doesn't have to ask.
+- **One "I'm happy with the words"** on the Finish stop and under the script answers every open
+  story ask for the book (`approveWords`), so two rewrites waiting at once are one tap.
+- **Read the book is the book:** page 1 alone on the right, then 2–3, 4–5…, a two-page picture
+  across the fold, words set on the picture where the picture plan puts the text zone, in the
+  book's print font. It is a preview until the print file exists; the print file links from there.
+
+Not built yet: choosing between several versions of one picture (the Pictures view shows the
+current one), and showing the real print PDF page by page once the Builder has made it.
+
 ## Rules kept
 
 - The panel still writes only `mom_queue` answers, `requests`, `pages.text_final*`, photos, and

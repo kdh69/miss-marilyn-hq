@@ -16,6 +16,8 @@ import { canSee, viewer } from "@/lib/viewer";
 export default async function Building({ searchParams }: { searchParams: Promise<{ book?: string }> }) {
   const [{ book }, s, v] = await Promise.all([searchParams, getSnapshot(), viewer()]);
   if (!canSee(v.view, "/build")) redirect("/");
+  // Clara has one place for the finished book: Read the book. This page is Kyle's view of the build.
+  if (v.view === "mom") redirect(book ? `/review?book=${encodeURIComponent(book)}` : "/review");
   const id = pickBook(s, "build", book);
   if (!id) return <StepShell step="build" s={s} view={v.view} />;
 

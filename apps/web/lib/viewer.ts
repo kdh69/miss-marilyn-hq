@@ -25,7 +25,9 @@ export async function viewer() {
     view: (view ?? "family") as PanelRole,  // whose view is on screen; nobody signed in = read-only
     real: who?.role ?? null,                // who is actually signed in
     canSwitch: !authConfigured() || who?.role === "kyle",
-    canWrite: !!ed,                         // false in preview mode and for family
+    // false for family. In preview mode nothing saves either (actions refuse); on a developer's
+    // machine the controls still show there, so the screens can be seen as Clara gets them.
+    canWrite: !!ed || (!authConfigured() && process.env.NODE_ENV === "development"),
   };
 }
 

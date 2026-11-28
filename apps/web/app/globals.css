@@ -1,31 +1,41 @@
 @import "tailwindcss";
 
-/* Glass-on-white look from the spec mock-up. Swap colors here later. */
+/* Type: Inter for the controls, Newsreader for titles and everything she writes, Andika (the
+   book's own print font) for words shown the way they will print. Loaded in app/layout.tsx. */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+}
+
+/* A warm desk with paper on it. Swap colours here. */
 :root {
-  --ink: #1f1a24;
-  --quiet: #6b6475;
+  --ink: #221c1a;
+  --quiet: #6f665c;
+  --paper: #fbf6ec;
   --accent: #f97316;   /* orange */
   --accent-2: #8b5cf6; /* purple */
-  --glass: rgb(255 255 255 / 0.55);
-  --glass-edge: rgb(255 255 255 / 0.9);
+  --glass: rgb(255 255 255 / 0.78);
+  --glass-edge: rgb(60 40 20 / 0.07);
 }
 
 body {
-  background: #ffffff;
+  background: #f6f1e8;
   color: var(--ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
-.orbs { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.orbs span { position: absolute; border-radius: 9999px; filter: blur(70px); }
+.orbs { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: 0.4; }
+.orbs span { position: absolute; border-radius: 9999px; filter: blur(80px); }
 
+/* Cards: white, a hairline edge, one soft shadow. */
 .glass {
   background: var(--glass);
   border: 1px solid var(--glass-edge);
-  box-shadow: 0 12px 32px -12px rgb(59 29 90 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.8);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 18px 40px -26px rgb(60 40 20 / 0.3);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
 /* Phone tab bar sits above the home indicator. */
@@ -37,3 +47,66 @@ body {
 @layer base {
   input, textarea, select { font-size: 16px; }
 }
+
+/* ---------- The book (Words & pictures, Read the book) ---------- */
+
+/* The open book: cream paper, the edges of the pages under it, and the shadow it casts on the desk. */
+.book {
+  position: relative;
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgb(60 40 20 / 0.1),
+    0 2px 0 0 #efe6d5, 0 3px 0 0 #d9cdb6, 0 5px 0 0 #efe6d5, 0 6px 0 0 #d9cdb6,
+    0 44px 60px -38px rgb(60 40 20 / 0.6), 0 16px 28px -20px rgb(60 40 20 / 0.3);
+}
+/* The crease between the two pages. */
+@media (min-width: 768px) {
+  .book:not(.book-closed)::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0;
+    left: var(--crease, 50%);
+    width: 64px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, rgb(60 40 20 / 0.06) 36%, rgb(60 40 20 / 0.2) 50%, rgb(60 40 20 / 0.06) 64%, transparent);
+  }
+}
+/* The closed book, front cover up: a spine on the left. */
+.book-closed { border-radius: 4px 10px 10px 4px; }
+.book-closed::before {
+  content: "";
+  position: absolute; z-index: 1;
+  top: 0; bottom: 0; left: 0; width: 14px;
+  pointer-events: none;
+  background: linear-gradient(to right, rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.04) 60%, transparent);
+}
+
+/* The script: one sheet of manuscript paper. */
+.sheet {
+  background: #fffdf8;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgb(60 40 20 / 0.08), 0 34px 50px -36px rgb(60 40 20 / 0.5);
+}
+
+/* A page as it prints: sizes follow the page (cqw), so it reads the same small or large. */
+.print-page { container-type: inline-size; background: var(--paper); }
+.print-words {
+  position: absolute;
+  margin: 0;
+  font-family: var(--font-andika), var(--font-sans);
+  font-size: 3.5cqw;
+  line-height: 1.45;
+  text-align: center;
+  white-space: pre-line;
+  color: #2a2320;
+  background: rgb(255 253 247 / 0.88);
+  border-radius: 2.2cqw;
+  padding: 2.2cqw 3.2cqw;
+}
+.print-bottom { left: 7cqw; right: 7cqw; bottom: 7cqw; }
+.print-top { left: 7cqw; right: 7cqw; top: 7cqw; }
+.print-left { left: 6cqw; top: 50%; width: 46cqw; transform: translateY(-50%); }
+.print-right { right: 6cqw; top: 50%; width: 46cqw; transform: translateY(-50%); }

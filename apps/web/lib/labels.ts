@@ -14,7 +14,7 @@ export const REQUEST_STATUS: Record<string, string> = { new: "New", seen: "Seen"
 
 /** Task status → what Clara reads. Kyle's view shows the raw code next to it. */
 export const TASK_STATUS: Record<string, string> = {
-  todo: "Queued", in_progress: "Working on it", blocked: "Stuck", ready_for_qc: "Waiting for a check", in_qc: "Being checked",
+  todo: "Queued", in_progress: "Working on it", blocked: "On hold", ready_for_qc: "Waiting for a check", in_qc: "Being checked",
   qc_fail: "Fixing", escalated: "Kyle is looking", awaiting_mom: "Needs you", changes_requested: "Making your changes",
   approved: "Approved", publishing: "Publishing", done: "Done", cancelled: "Cancelled",
 };
@@ -43,10 +43,10 @@ export const CHANNEL: Record<string, string> = {
  */
 export const STAGE_TRACK: { key: string; label: string; short: string; href: string; types: string[]; blurb: string }[] = [
   { key: "idea", label: "Idea", short: "Idea", href: "/ideas", types: ["book_plan"], blurb: "Jot it down; the team turns it into a plan." },
-  { key: "script", label: "Words & pictures", short: "Script", href: "/script", types: ["story_draft"], blurb: "Each page as it will look in the book: the words on the left, the picture on the right. Change the words right on the page, approve each picture or ask for a change." },
+  { key: "script", label: "Words & pictures", short: "Script", href: "/script", types: ["story_draft"], blurb: "Where the book gets written: the script, then every page with its picture." },
   { key: "art", label: "Illustrations", short: "Art", href: "/script", types: ["art_page", "art_cover"], blurb: "The approved script gets its pictures. Look them over and approve the cover." },
   { key: "build", label: "Building", short: "Build", href: "/build", types: ["interior_layout", "cover_wrap", "printable_set"], blurb: "Words and pictures are put together into the printed book and its cover." },
-  { key: "review", label: "Full book review", short: "Review", href: "/review", types: ["kdp_packet", "etsy_listing"], blurb: "Read the finished book start to finish, then give the final OK." },
+  { key: "review", label: "Read the book", short: "Read", href: "/review", types: ["kdp_packet", "etsy_listing"], blurb: "The book the way a reader will hold it, cover to cover. Your final OK goes here." },
   { key: "launch", label: "Launch", short: "Launch", href: "/launch", types: ["marketing_plan", "social_batch"], blurb: "Put the book up for sale with the copy ready to paste, and get its marketing plan going." },
 ];
 
@@ -108,3 +108,37 @@ export const bookNumber = (p?: Record<string, string>) =>
 /** Miss M's Bible: the canon tab's kinds, as section titles and as "add" choices. */
 export const CANON_KIND: Record<string, string> = { character: "Characters", place: "Places", prop: "Things", moment: "Moments", style: "The look" };
 export const CANON_KIND_ONE: Record<string, string> = { character: "A character", place: "A place", prop: "A thing", moment: "A moment", style: "The look" };
+
+/**
+ * The page a question from the team is about: its page number, "cover" for the front cover, or ""
+ * for the whole book. Older cover questions have no page number, so the first words decide.
+ */
+export const askPage = (r: Record<string, string>) => r.page_number || (/^the (front )?cover\b/i.test((r.body ?? "").trim()) ? "cover" : "");
+
+/**
+ * A question from the team, split for the panel: one short line Clara can act on ("Fix pages 22–23:
+ * too many words") and the rest. The Orchestrator writes the short line first, on a line of its own.
+ * An older one-paragraph question gets a plain title from the page it is about.
+ */
+export function askParts(body = "", pageNumber = ""): { title: string; detail: string } {
+  const lines = body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const tidy = (t: string) => t.replace(/[.:]$/, "");
+  if (lines.length > 1 && lines[0].length <= 70) return { title: tidy(lines[0]), detail: lines.slice(1).join(" ") };
+  if (lines.length === 1 && lines[0].length <= 70) return { title: tidy(lines[0]), detail: "" };
+  const where = pageNumber === "cover" ? "The front cover" : pageNumber ? `Page ${pageNumber}` : "";
+  return { title: where ? `${where}: a question from the team` : "A question from the team", detail: lines.join(" ") };
+}
+
+/** Her note as she typed it, without the "Change for page 8–9:" the panel puts in front. */
+export const noteText = (body = "") => body.replace(/^(?:Change|Picture change|Picture idea|Layout change) for (?:the front cover|pages? [\d–-]+):\s*/i, "");
+
+/**
+ * Where a page's words print, from its picture plan ("text zone: top band", "side column"…).
+ * The plan names the calm part of the picture; without one the words sit along the bottom.
+ */
+export function textZone(brief = ""): "top" | "bottom" | "left" | "right" {
+  if (/\btop (?:band|text)|text zone[^.]{0,24}\btop\b/i.test(brief)) return "top";
+  if (/\bright (?:column|text zone)|text zone[^.]{0,24}\bright\b/i.test(brief)) return "right";
+  if (/\b(?:left|side) (?:column|text zone)|text zone[^.]{0,24}\bleft\b/i.test(brief)) return "left";
+  return "bottom";
+}

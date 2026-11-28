@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { Core, type Row } from "@mm/core";
-import { CHANNEL, CONTENT_TYPE, STAGE_TRACK, TASK_STATUS, TASK_TYPE, hasWords, stageOfType } from "./labels";
+import { CHANNEL, CONTENT_TYPE, STAGE_TRACK, TASK_STATUS, TASK_TYPE, askPage, askParts, hasWords, noteText, stageOfType } from "./labels";
 import { sample } from "./sample";
 
 const TABS = ["tasks", "assets", "products", "skus", "listings", "content", "plans", "mom_queue", "pages", "requests", "research", "canon", "accounts", "costs", "transactions", "log", "config"] as const;
@@ -80,11 +80,37 @@ export function needsYou(s: Snapshot, view: string | null): NeedsYouItem[] {
   const approvals: NeedsYouItem[] = view === "mom"
     ? s.mom_queue.filter((m) => !m.answer && !m.processed_at).map((m) => ({ kind: "approve", id: m.item_id, productId: taskProduct(m.task_id), title: m.summary, item: m, href: stepHref(s, m.task_id, taskProduct(m.task_id)) }))
     : [];
+  // A question about a book opens on the page it is about (the cover for the whole book), where she answers it.
   const questions: NeedsYouItem[] = s.requests
     .filter((r) => r.to === view && !r.reply && !["done", "wont_do"].includes(r.status))
-    .map((r) => ({ kind: "question", id: r.request_id, productId: r.product_id, title: r.body, request: r, href: r.product_id ? (view === "mom" ? `/script?book=${r.product_id}` : `/books/${r.product_id}`) : "/" }));
+    .map((r) => ({ kind: "question", id: r.request_id, productId: r.product_id, title: askParts(r.body, askPage(r)).title, request: r, href: r.product_id ? (view === "mom" ? `/script?book=${r.product_id}&page=${askPage(r) || "cover"}` : `/books/${r.product_id}`) : "/" }));
   return [...approvals, ...questions];
 }
+
+/**
+ * What the Words & pictures studio needs about a book besides its pages: the front cover and
+ * whether she has said yes to it, the team's open questions (each on its page), her own notes the
+ * team hasn't finished, and the asks her last button answers.
+ */
+export function studioData(s: Snapshot, productId: string, view: string | null) {
+  const coverAsset = latestAsset(s, productId, ["cover_art"]);
+  const open = s.mom_queue.filter((m) => !m.answer && !m.processed_at);
+  const tasksOf = (type: string) => new Set(s.tasks.filter((t) => t.product_id === productId && t.task_type === type).map((t) => t.task_id));
+  const story = tasksOf("story_draft"), coverArt = tasksOf("art_cover");
+  const coverOk = s.requests.some((r) => r.product_id === productId && r.page_number === "cover" && r.body.startsWith(COVER_APPROVED) && r.created_at >= (coverAsset?.created_at ?? ""));
+  return {
+    cover: { artId: driveId(coverAsset?.file_url), approved: coverOk, askId: open.find((m) => coverArt.has(m.task_id))?.item_id ?? "" },
+    asks: needsYou(s, view).flatMap((n) => n.kind === "question" && n.productId === productId
+      ? [{ id: n.id, page: askPage(n.request) || "cover", ...askParts(n.request.body, askPage(n.request)) }] : []),
+    notes: s.requests
+      .filter((r) => r.product_id === productId && ["mom", "kyle"].includes(r.from) && r.kind === "change" && r.page_number && !["done", "wont_do"].includes(r.status))
+      .map((r) => ({ id: r.request_id, page: r.page_number, text: noteText(r.body), at: r.created_at })),
+    scriptAskIds: open.filter((m) => story.has(m.task_id)).map((m) => m.item_id),
+  };
+}
+
+/** The note the panel writes when she says yes to the front cover; a newer cover clears it. */
+export const COVER_APPROVED = "Cover approved";
 
 export const bookTitle = (s: Snapshot, productId: string) => s.products.find((p) => p.product_id === productId)?.title ?? productId;
 

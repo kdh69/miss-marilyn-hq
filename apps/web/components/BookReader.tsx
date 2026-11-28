@@ -1,28 +1,54 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { sendMessage } from "@/app/actions";
-import { Art } from "./BookWorkspace";
-import { PrintedPage } from "./PageTabs";
-import { bookMoments, type Moment } from "@/lib/spreads";
-import { btn } from "./ui";
+import { textZone } from "@/lib/labels";
+import { bookMoments } from "@/lib/spreads";
+import { Filmstrip, Lightbox, OpenBook, Pic, TurnButton, type Thumb } from "./book";
 
 type Page = Record<string, string>;
+type Spread = { key: string; label: string; left?: Page; right?: Page; joined: boolean };
 
 /**
- * Full book review: the book as a reader gets it. "Read it" turns one page at a time from the
- * cover (arrows, swipe, ← →); "Whole book" shows every page at once. A two-page picture shows
- * once, whole. Each page takes a note if something should still change.
+ * The book the way it opens in a reader's hands: page 1 alone on the right, then 2–3, 4–5… with a
+ * two-page picture running across the fold. Words & pictures shows a page's words beside its
+ * picture so they're easy to change; here they sit on the picture where they will print.
  */
+function physicalSpreads(pages: Page[]): Spread[] {
+  const byNum = new Map(pages.map((p) => [Number(p.page_number), p]));
+  const joined = new Set(bookMoments(pages).filter((m) => m.spread).map((m) => Number(m.pages[0].page_number)));
+  const last = Math.max(0, ...byNum.keys());
+  const out: Spread[] = [];
+  if (byNum.has(1)) out.push({ key: "1", label: "Page 1", right: byNum.get(1), joined: false });
+  for (let n = 2; n <= last; n += 2) {
+    const left = byNum.get(n), right = byNum.get(n + 1);
+    if (left || right) out.push({ key: String(n), label: left && right ? `Pages ${n}–${n + 1}` : `Page ${left ? n : n + 1}`, left, right, joined: joined.has(n) });
+  }
+  return out;
+}
+
+/** One page as it will print: the picture to the edges, the words set on its calm part. */
+function PrintPage({ page }: { page?: Page }) {
+  if (!page) return <div className="hidden h-full bg-[#f4ecdd] md:block" />;
+  const text = (page.text_final || page.text_draft || "").trim();
+  return (
+    <div className="print-page relative aspect-square w-full overflow-hidden md:aspect-auto md:h-full">
+      <Pic id={page.art_id} className="absolute inset-0 h-full w-full" waiting="The picture is coming" />
+      {text && <p className={`print-words print-${textZone(page.art_brief)} ${page.text_final ? "" : "italic opacity-75"}`}>{text}</p>}
+      <span className={`absolute bottom-[2.5cqw] text-[2.4cqw] text-black/45 ${Number(page.page_number) % 2 ? "right-[3.5cqw]" : "left-[3.5cqw]"}`}>{page.page_number}</span>
+    </div>
+  );
+}
+
 export function BookReader({ productId, title, author, coverId, pages, canWrite }: {
   productId: string; title: string; author: string; coverId: string; pages: Page[]; canWrite: boolean;
 }) {
-  const moments = useMemo(() => bookMoments(pages), [pages]);
-  const [tab, setTab] = useState<"read" | "all">("read");
+  const spreads = useMemo(() => physicalSpreads(pages), [pages]);
   const [i, setI] = useState(-1); // -1 = the cover
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const go = (d: number) => setI((x) => Math.min(moments.length - 1, Math.max(-1, x + d)));
+  const [zoom, setZoom] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const show = useCallback((k: number) => setI(Math.min(spreads.length - 1, Math.max(-1, k))), [spreads.length]);
+  const go = useCallback((d: number) => show(i + d), [i, show]);
   useEffect(() => {
-    if (tab !== "read") return;
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "TEXTAREA" || tag === "INPUT") return;
@@ -31,105 +57,83 @@ export function BookReader({ productId, title, author, coverId, pages, canWrite 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
-  const tabBtn = (id: "read" | "all", label: string) => (
-    <button type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-      className={`min-h-10 flex-1 rounded-full px-4 text-sm transition ${tab === id ? "bg-white font-semibold shadow-sm" : "text-[var(--quiet)]"}`}>{label}</button>
-  );
-  const p = i >= 0 ? moments[i] : undefined;
+  }, [go]);
+
+  const s = i >= 0 ? spreads[i] : undefined;
+  const nav = { prev: () => go(-1), next: () => go(1), canPrev: i > -1, canNext: i < spreads.length - 1 };
+  const thumbs: Thumb[] = [
+    { key: "cover", label: "Cover", ids: [coverId] },
+    ...spreads.map((x) => ({ key: x.key, label: x.left && x.right ? `${x.left.page_number}–${x.right.page_number}` : (x.left ?? x.right)!.page_number, ids: [x.left, x.right].filter(Boolean).map((p) => p!.art_id), wide: !!(x.left && x.right) })),
+  ];
+  const drafts = pages.filter((p) => (p.text_draft || "").trim() && !p.text_final).length;
+  const zoomIds = s ? [s.left, s.right].filter((p) => p?.art_id).map((p) => p!.art_id) : coverId ? [coverId] : [];
 
   return (
-    <div className="flex flex-col gap-3">
-      <div role="tablist" className="flex gap-1 rounded-full bg-black/5 p-1 md:max-w-sm">{tabBtn("read", "Read it")}{tabBtn("all", "Whole book")}</div>
+    <div ref={stage} className="mx-auto flex w-full flex-col gap-3" style={{ maxWidth: "max(34rem, calc((100vh - 19rem) * 2 + 8rem))" }}>
+      <div className="flex items-center justify-between gap-3 md:justify-center">
+        <TurnButton dir="prev" onClick={nav.prev} disabled={!nav.canPrev} className="md:hidden" />
+        <p className="text-center font-serif text-lg font-semibold">{s ? s.label : "The front cover"}{s && <span className="ml-2 font-sans text-sm font-normal text-[var(--quiet)]">of {pages.length}</span>}</p>
+        <TurnButton dir="next" onClick={nav.next} disabled={!nav.canNext} className="md:hidden" />
+      </div>
 
-      {tab === "read" ? (
-        <div className="glass flex flex-col gap-4 rounded-3xl p-4 md:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <button onClick={() => go(-1)} disabled={i === -1} aria-label="Previous page" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/5 text-xl disabled:opacity-30">‹</button>
-            <span className="text-sm font-semibold">{p ? `${p.label} of ${pages.length}` : "Cover"}</span>
-            <button onClick={() => go(1)} disabled={i === moments.length - 1} aria-label="Next page" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/5 text-xl disabled:opacity-30">›</button>
-          </div>
-          <div className={`mx-auto w-full ${p?.spread ? "max-w-3xl" : "max-w-md"}`}
-            onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
-            onTouchEnd={(e) => {
-              const t = touch.current; touch.current = null;
-              if (!t) return;
-              const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
-              if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
-            }}>
-            {p ? <PrintedMoment m={p} large /> : (
-              <div className="overflow-hidden rounded-2xl bg-white shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] ring-1 ring-black/5">
-                <Art id={coverId} brief="the front cover" />
-                <div className="px-6 py-5 text-center">
-                  <p className="font-serif text-2xl font-semibold leading-snug">{title}</p>
-                  {author && <p className="mt-1 text-sm text-[var(--quiet)]">by {author}</p>}
-                </div>
-              </div>
-            )}
-          </div>
-          {/* Dots: where you are in the book. */}
-          <div className="flex flex-wrap justify-center gap-1.5" aria-hidden>
-            {[-1, ...moments.map((_, k) => k)].map((k) => <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-5 bg-orange-500" : "w-1.5 bg-black/15"}`} />)}
-          </div>
-          {p && canWrite && <ChangeNote key={p.key} productId={productId} pageNumber={p.pages[0].page_number} where={p.label.toLowerCase()} />}
-        </div>
+      {s ? (
+        <OpenBook {...nav} onSwipe stack="left-first"
+          left={<PrintPage page={s.left} />}
+          right={<PrintPage page={s.right} />} />
       ) : (
-        <div className="glass grid grid-cols-1 gap-3 rounded-3xl p-4 sm:grid-cols-2 md:p-5 lg:grid-cols-3">
-          {moments.map((m, k) => (
-            <button key={m.key} type="button" onClick={() => { setI(k); setTab("read"); }} aria-label={m.label}
-              className={`overflow-hidden rounded-2xl border border-white bg-white/70 text-left transition hover:border-orange-300 ${m.spread ? "sm:col-span-2" : ""}`}>
-              <PrintedMoment m={m} />
-              <p className="px-3 pb-2.5 text-[11px] font-semibold text-[var(--quiet)]">{m.label}</p>
-            </button>
-          ))}
+        <div className="relative md:px-16">
+          <div className="md:grid md:aspect-[2/1] md:grid-cols-2">
+            <div className="hidden flex-col items-end justify-center pr-8 text-right md:flex">
+              <p className="font-serif text-[26px] font-semibold leading-tight">{title}</p>
+              {author && <p className="mt-2 font-serif italic text-[var(--quiet)]">by {author}</p>}
+              <p className="mt-4 text-sm text-[var(--quiet)]">Turn the page to start reading →</p>
+            </div>
+            <div className="book book-closed overflow-hidden"><Pic id={coverId} waiting="The cover is coming" className="aspect-square w-full md:aspect-auto md:h-full" /></div>
+          </div>
+          <TurnButton dir="prev" onClick={nav.prev} disabled className="absolute left-0 top-1/2 hidden -translate-y-1/2 md:flex" />
+          <TurnButton dir="next" onClick={nav.next} disabled={!nav.canNext} className="absolute right-0 top-1/2 hidden -translate-y-1/2 md:flex" />
         </div>
       )}
+      {zoom && zoomIds.length > 0 && <Lightbox ids={zoomIds} onClose={() => setZoom(false)} />}
+
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm">
+        {zoomIds.length > 0 && <button type="button" onClick={() => setZoom(true)} className="min-h-10 text-[var(--quiet)] underline">See the picture large</button>}
+        {s && canWrite && <ChangeNote key={s.key} productId={productId} pageNumber={(s.left ?? s.right)!.page_number} where={s.label.toLowerCase()} />}
+      </div>
+
+      <Filmstrip thumbs={thumbs} current={i + 1} onPick={(k) => show(k - 1)} />
+      <p className="text-center text-xs text-[var(--quiet)]">
+        A preview from your words and the latest pictures. The team sets the final type when the pictures are finished.
+        {drafts > 0 && ` ${drafts} page${drafts > 1 ? "s are" : " is"} still the team's draft (in italics) and won't print until you make ${drafts > 1 ? "them" : "it"} yours.`}
+      </p>
     </div>
   );
 }
 
-/** "Something to change on this page?" — goes to the team as a note on the page. */
+/** "Something to change on this page?" goes to the team as a note on the page. */
 function ChangeNote({ productId, pageNumber, where }: { productId: string; pageNumber: string; where: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
   const send = () => start(async () => {
-    const r = await sendMessage({ kind: "change", productId, pageNumber, body: `Change for ${where}: ${text.trim()}` }).catch(() => ({ ok: false, error: "Couldn't reach the panel — try again in a minute." }));
+    const r = await sendMessage({ kind: "change", productId, pageNumber, body: `Change for ${where}: ${text.trim()}` }).catch(() => ({ ok: false, error: "Couldn't reach the panel. Try again in a minute." }));
     if (r.ok) { setText(""); setOpen(false); setMsg("Sent to the team ✓"); } else setMsg(r.error ?? "Didn't send");
   });
   if (!open) return (
-    <div className="flex items-center justify-center gap-3 text-sm">
-      <button onClick={() => setOpen(true)} className="text-violet-700 underline">Something to change on {where.startsWith("pages") ? "these pages" : "this page"}?</button>
+    <span className="flex items-center gap-3">
+      <button type="button" onClick={() => setOpen(true)} className="min-h-10 font-semibold text-orange-800 underline">Something to change here?</button>
       {msg && <span className="text-[var(--quiet)]">{msg}</span>}
-    </div>
+    </span>
   );
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-2">
+    <div className="flex w-full max-w-xl flex-col gap-2">
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} autoFocus placeholder="e.g. Swap the last two lines" aria-label={`Change for ${where}`}
-        className="w-full resize-none rounded-xl border border-black/10 bg-white p-3 text-[15px] outline-none focus:border-violet-400" />
+        className="w-full resize-none rounded-xl border border-black/10 bg-white p-3 text-[16px] outline-none focus:border-orange-400" />
       <div className="flex items-center gap-2">
-        <button disabled={pending || !text.trim()} onClick={send} className={btn.small}>Send</button>
-        <button onClick={() => setOpen(false)} className="min-h-9 px-2 text-sm text-[var(--quiet)]">Cancel</button>
+        <button type="button" disabled={pending || !text.trim()} onClick={send} className="min-h-10 rounded-full bg-[var(--ink)] px-5 text-sm font-semibold text-white disabled:opacity-40">Send to the team</button>
+        <button type="button" onClick={() => setOpen(false)} className="min-h-10 px-3 text-sm text-[var(--quiet)]">Cancel</button>
         {msg && <span className="text-sm text-[var(--quiet)]">{msg}</span>}
-      </div>
-    </div>
-  );
-}
-
-/** A page as it will print, or a two-page picture shown whole with the words that go with it. */
-function PrintedMoment({ m, large = false }: { m: Moment; large?: boolean }) {
-  if (!m.spread) return <PrintedPage page={m.pages[0]} large={large} />;
-  const words = m.pages.filter((pg) => (pg.text || "").trim());
-  const draftOnly = words.some((pg) => !pg.text_final);
-  return (
-    <div className={`bg-white ${large ? "rounded-2xl shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)] ring-1 ring-black/5" : ""}`}>
-      <div className={`grid grid-cols-2 ${large ? "overflow-hidden rounded-t-2xl" : ""}`}>{m.pages.map((pg) => <Art key={pg.page_id} id={pg.art_id} brief="" />)}</div>
-      <div className={large ? "px-6 py-5" : "px-3 py-2.5"}>
-        {words.length ? words.map((pg) => (
-          <p key={pg.page_id} className={`whitespace-pre-line font-serif leading-relaxed text-[var(--ink)] ${large ? "text-[19px]" : "line-clamp-3 text-[13px]"} ${pg.text_final ? "" : "opacity-60"}`}>{pg.text}</p>
-        )) : <p className="text-sm text-[var(--quiet)]">No words on these pages.</p>}
-        {draftOnly && <p className={`mt-1.5 text-orange-800 ${large ? "text-sm" : "text-[11px]"}`}>Still the draft&apos;s words — won&apos;t print until you make them yours in Words &amp; pictures.</p>}
       </div>
     </div>
   );

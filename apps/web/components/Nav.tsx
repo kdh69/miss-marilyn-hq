@@ -5,18 +5,19 @@ import { usePathname } from "next/navigation";
 type Tab = { href: string; label: string; long?: string; icon: keyof typeof ICON };
 
 /**
- * Each view's tabs. Clara's follow how a book gets made: Overview, Ideas, Script, Illustrations,
- * Building, Full book review, then Social for the daily posts. Launch (step 6) and everything else
- * sit under More (sidebar on desktop, the avatar sheet on a phone).
+ * Each view's tabs. Clara's follow how she makes a book: Home (what's next), Ideas (where a book
+ * starts), Words & pictures (where it's written: script, pages, pictures), Read the book (the
+ * finished thing and her final OK), then Social for the daily posts. The team's building work has
+ * no tab of hers. Launch and everything else sit under More (sidebar on desktop, the avatar sheet
+ * on a phone).
  */
 export type View = "mom" | "kyle" | "family";
 export const TABS: Record<View, Tab[]> = {
   mom: [
-    { href: "/", label: "Overview", icon: "home" },
+    { href: "/", label: "Home", icon: "home" },
     { href: "/ideas", label: "Ideas", icon: "bulb" },
-    { href: "/script", label: "Pages", long: "Words & pictures", icon: "script" },
-    { href: "/build", label: "Build", long: "Building", icon: "build" },
-    { href: "/review", label: "Review", long: "Full book review", icon: "review" },
+    { href: "/script", label: "Write", long: "Words & pictures", icon: "script" },
+    { href: "/review", label: "Read", long: "Read the book", icon: "book" },
     { href: "/social", label: "Social", icon: "megaphone" },
   ],
   kyle: [
@@ -49,7 +50,7 @@ export const MORE: Record<View, Tab[]> = {
     { href: "/ideas", label: "Ideas", icon: "bulb" },
     { href: "/script", label: "Words & pictures", icon: "script" },
     { href: "/build", label: "Building", icon: "build" },
-    { href: "/review", label: "Full book review", icon: "review" },
+    { href: "/review", label: "Read the book", icon: "review" },
     { href: "/launch", label: "Launch & listings", icon: "rocket" },
   ],
   family: [

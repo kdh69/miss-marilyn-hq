@@ -90,6 +90,51 @@ export async function approvePage(productId: string, pageNumber: string, what: "
 }
 
 /**
+ * Clara says yes to the front cover on Words & pictures. A done note like a page approval
+ * ("Cover approved."), filed under page "cover"; a newer cover picture clears it.
+ */
+export async function approveCover(productId: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  try {
+    const core = await Core.load(["requests"]);
+    const now = nowIso();
+    await core.append("requests", [{
+      request_id: `Q-${stamp()}-${Math.floor(Math.random() * 90 + 10)}`,
+      created_at: now, from: who.role, to: "orchestrator", product_id: productId, page_number: "cover",
+      kind: "note", body: "Cover approved.", status: "done", updated_at: now, updated_by: who.role,
+    }]);
+    refresh();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Couldn't reach the Sheet — try again in a minute." };
+  }
+}
+
+/**
+ * "I'm happy with the words": answers every open story ask for the book in one go, so two
+ * rewrites waiting at once don't leave her approving the same script twice.
+ */
+export async function approveWords(productId: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  try {
+    const core = await Core.load(["mom_queue", "tasks"]);
+    const story = new Set(core.rows("tasks").filter((t) => t.product_id === productId && t.task_type === "story_draft").map((t) => t.task_id));
+    const asks = core.rows("mom_queue").filter((m) => story.has(m.task_id) && !m.answer && !m.processed_at);
+    let ok = true;
+    for (const m of asks) {
+      const answer = ["approve", "kdp_publish"].includes(m.item_type) ? "Approve" : "Done";
+      ok = (await core.update("mom_queue", m.item_id, { answer, mom_note: "", answered_at: nowIso() }, who.role)) && ok;
+    }
+    refresh();
+    return ok ? { ok } : { ok, error: "Someone else just changed this — refresh and try again." };
+  } catch {
+    return { ok: false, error: "Couldn't reach the Sheet — try again in a minute." };
+  }
+}
+
+/**
  * Clara posted something (Social) or put a book up for sale (Launch). Recorded as a done note in
  * `requests` ("Posted C-0012 <link>", "Live L-0003 <link>"); the panel shows it at once and the
  * backend marks the content or listings row on its next tick (those columns are backend-only).
