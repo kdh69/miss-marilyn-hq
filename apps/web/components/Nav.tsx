@@ -39,6 +39,7 @@ export const TABS: Record<View, Tab[]> = {
 export const MORE: Record<View, Tab[]> = {
   mom: [
     { href: "/bible", label: "Miss M's Bible", icon: "star" },
+    { href: "/accounts", label: "Our pages", icon: "megaphone" },
     { href: "/launch", label: "Launch & listings", icon: "rocket" },
     { href: "/books", label: "All books", icon: "book" },
     { href: "/progress", label: "Progress", icon: "track" },
@@ -51,6 +52,7 @@ export const MORE: Record<View, Tab[]> = {
     { href: "/script", label: "Words & pictures", icon: "script" },
     { href: "/build", label: "Building", icon: "build" },
     { href: "/review", label: "Read the book", icon: "review" },
+    { href: "/accounts", label: "Our pages", icon: "megaphone" },
     { href: "/launch", label: "Launch & listings", icon: "rocket" },
   ],
   family: [

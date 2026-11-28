@@ -4,7 +4,8 @@ import { PlanView, PostCard } from "@/components/LaunchCards";
 import { AskTeam } from "@/components/Marketing";
 import { Approval } from "@/components/NeedsYou";
 import { Card, Empty, PageHeader } from "@/components/ui";
-import { bookPlan, getSnapshot, marks, nyDay, postMedia, postsBetween, workingBooks } from "@/lib/data";
+import { PostCheck } from "@/components/PostCheck";
+import { bookPlan, getSnapshot, marks, nyDay, postMedia, postsBetween, postsToCheck, workingBooks } from "@/lib/data";
 import { canSee, viewer } from "@/lib/viewer";
 
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
@@ -31,8 +32,10 @@ export default async function Social({ searchParams }: { searchParams: Promise<{
   const ahead = postsBetween(s, nyDay(1), nyDay(13), only);
   const days = [...new Set(ahead.map((c) => c.scheduled_for.slice(0, 10)))];
   const left = todays.filter((c) => ["approved", "scheduled"].includes(c.status) && !done.has(c.content_id)).length;
-  const marketingTasks = new Set(s.tasks.filter((t) => ["marketing_plan", "social_batch"].includes(t.task_type) && (!only || t.product_id === only)).map((t) => t.task_id));
-  const asks = s.mom_queue.filter((m) => marketingTasks.has(m.task_id) && !m.answer && !m.processed_at);
+  // Clara checks posts here one at a time (PostCheck); the marketing plan is Kyle's to approve.
+  const toCheck = postsToCheck(s, only);
+  const planTasks = new Set(s.tasks.filter((t) => t.task_type === "marketing_plan" && (!only || t.product_id === only)).map((t) => t.task_id));
+  const asks = v.view === "kyle" ? s.mom_queue.filter((m) => planTasks.has(m.task_id) && !m.answer && !m.processed_at) : [];
 
   const chip = (href: string, label: string, on: boolean) => (
     <Link key={href} href={href} className={`flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm ${on ? "border-orange-500 bg-orange-500 font-semibold text-white" : "border-black/10 bg-white/60"}`}>{label}</Link>
@@ -40,7 +43,8 @@ export default async function Social({ searchParams }: { searchParams: Promise<{
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Social" sub={todays.length ? `${left ? `${left} to post today` : "Today's posts are done ✓"}. Each one is ready to paste.` : "Posts ready to paste, with where and how to post them."} />
+      <PageHeader title="Social" sub={todays.length ? `${left ? `${left} to post today` : "Today's posts are done ✓"}. Each one is ready to paste.` : "Posts ready to paste, with where and how to post them."}
+        action={<Link href="/accounts" className="inline-flex min-h-11 items-center rounded-full bg-[var(--ink)] px-5 text-[15px] font-semibold text-white">Our pages ↗</Link>} />
       {books.length > 1 && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" style={{ scrollbarWidth: "none" }}>
           {chip("/social", "All books", !only)}
@@ -48,9 +52,14 @@ export default async function Social({ searchParams }: { searchParams: Promise<{
         </div>
       )}
 
+      {toCheck.map((b) => (
+        <PostCheck key={b.card.item_id} productId={b.task.product_id} bookTitle={title(b.task.product_id)} cardId={b.card.item_id} posts={b.posts} said={b.said}
+          media={Object.fromEntries(b.posts.map((c) => [c.content_id, postMedia(s, c)?.id ?? ""]))} canWrite={v.canWrite} />
+      ))}
+
       {asks.length > 0 && (
         <section className="rounded-3xl border border-orange-200 bg-orange-50/70 p-4 md:p-5">
-          <h2 className="mb-3 text-[15px] font-semibold text-orange-800">Needs your OK · {asks.length}</h2>
+          <h2 className="mb-3 text-[15px] font-semibold text-orange-800">Marketing plan for your OK · {asks.length}</h2>
           <div className="flex flex-col gap-3">{asks.map((a) => <Approval key={a.item_id} item={a} />)}</div>
         </section>
       )}

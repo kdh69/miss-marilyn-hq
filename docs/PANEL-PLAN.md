@@ -354,6 +354,21 @@ publishing.
 Book 2 (Miss Marilyn Flies to See Her Grandparents, MM-B01, paused) starts at step 2: its old
 script is rewritten in Book 1's voice before any pictures.
 
+## 19. Marketing, run like a book (Kyle, 2026-11-28)
+
+- **Kyle owns the marketing plan.** Its card shows in his view (Home, Social), never Clara's
+  (`needsYou` in `lib/data.ts`: a marketing_plan card is Kyle's, every other card is Clara's).
+- **Clara checks each post** on Social, one at a time like a book page (`components/PostCheck.tsx`):
+  the picture and the words as they'll go out, Looks good or Something's wrong, Undo. Her answers
+  are notes ("Post approved C-0012.", "Change for post C-0012: …"). When every post in the week has
+  one, the week's card is answered for her: Approve if she liked them all (the backend then marks
+  the posts approved and they show under Today), otherwise Changes with her notes, and the Marketer
+  fixes only those posts.
+- **Our pages** (`/accounts`, under More, and a button on Social): every public page the business
+  has, one big Open button each. It opens the page itself once its address is saved (the accounts
+  tab's `link` column, added 11-28), otherwise that site's sign-in. Instagram, TikTok, the Facebook
+  page and YouTube got account rows (A26–A29) on 11-28.
+
 ## Rules kept
 
 - The panel still writes only `mom_queue` answers, `requests`, `pages.text_final*`, photos, and

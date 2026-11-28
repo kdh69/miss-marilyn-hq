@@ -78,9 +78,11 @@ export function stepHref(s: Snapshot, taskId: string, productId: string) {
 export function needsYou(s: Snapshot, view: string | null): NeedsYouItem[] {
   if (view !== "mom" && view !== "kyle") return []; // family: read-only, nothing waits on them
   const taskProduct = (taskId: string) => s.tasks.find((t) => t.task_id === taskId)?.product_id ?? "";
-  const approvals: NeedsYouItem[] = view === "mom"
-    // A card whose task was cancelled or finished closes on the backend's next run; it never shows meanwhile.
-    ? s.mom_queue.filter((m) => !m.answer && !m.processed_at && OPEN(s.tasks.find((t) => t.task_id === m.task_id) ?? { status: "done" })).map((m) => ({ kind: "approve", id: m.item_id, productId: taskProduct(m.task_id), title: m.summary, item: m, href: stepHref(s, m.task_id, taskProduct(m.task_id)) }))
+  // A card whose task was cancelled or finished closes on the backend's next run; it never shows
+  // meanwhile. The marketing plan is Kyle's to approve (11-28); every other card, posts included, is Clara's.
+  const cardFor = (m: Row) => (s.tasks.find((t) => t.task_id === m.task_id)?.task_type === "marketing_plan" ? "kyle" : "mom");
+  const approvals: NeedsYouItem[] = view === "mom" || view === "kyle"
+    ? s.mom_queue.filter((m) => !m.answer && !m.processed_at && cardFor(m) === view && OPEN(s.tasks.find((t) => t.task_id === m.task_id) ?? { status: "done" })).map((m) => ({ kind: "approve", id: m.item_id, productId: taskProduct(m.task_id), title: m.summary, item: m, href: stepHref(s, m.task_id, taskProduct(m.task_id)) }))
     : [];
   // A question about a book opens on the page it is about (the cover for the whole book), where she answers it.
   const questions: NeedsYouItem[] = s.requests
@@ -252,7 +254,7 @@ export function upNext(s: Snapshot) {
     else if (st.key === "script" && draftOnly) line = { step: "Pages", text: `Make the words yours — page ${draftOnly.page_number} is next`, href: at("script"), mine: true };
     else if (st.key === "art" && unapproved(id, "picture")) line = { step: "Pages", text: `Approve ${unapproved(id, "picture")} picture${unapproved(id, "picture") > 1 ? "s" : ""}`, href: at("art"), mine: true };
     else if (st.key === "build" && unapproved(id, "layout")) line = { step: "Build", text: `Look over ${unapproved(id, "layout")} finished page${unapproved(id, "layout") > 1 ? "s" : ""}`, href: at("build"), mine: true };
-    else if (ask("launch")) line = { step: "Launch", text: "Approve the marketing plan or the next week's posts", href: at("launch"), mine: true };
+    else if (ask("launch") && s.tasks.find((t) => t.task_id === ask("launch")!.task_id)?.task_type === "social_batch") line = { step: "Social", text: "Check the next week's posts", href: `/social?book=${id}`, mine: true };
     else if (toPost) line = { step: "Launch", text: `Put it up on ${CHANNEL[toPost.channel] ?? toPost.channel} — the copy is ready to paste`, href: at("launch"), mine: true };
     else if (st.key === "review") line = { step: "Review", text: "Read the whole book, start to finish", href: at("review"), mine: true };
     else if (st.key === "idea") line = { step: "Idea", text: "The team is planning it", href: "/ideas", mine: false };
@@ -324,6 +326,29 @@ export function bookPlan(s: Snapshot, productId: string) {
   const latest = rows[rows.length - 1]?.task_id;
   const pick = approved.length ? approved : rows.filter((p) => p.task_id === latest);
   return { approved: approved.length > 0, rows: [...pick].sort((a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0)) };
+}
+
+/**
+ * The team's posts waiting for Clara's OK, one week's batch per open social_batch card, and what she
+ * has said about each post so far: "Post approved C-0012." or "Change for post C-0012: …" notes.
+ */
+export function postsToCheck(s: Snapshot, productId?: string) {
+  const open = s.mom_queue.filter((m) => !m.answer && !m.processed_at);
+  return s.tasks
+    .filter((t) => t.task_type === "social_batch" && t.status === "awaiting_mom" && (!productId || t.product_id === productId))
+    .flatMap((t) => {
+      const card = open.find((m) => m.task_id === t.task_id);
+      if (!card) return [];
+      const posts = s.content.filter((c) => c.task_id === t.task_id && c.status !== "killed").sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for));
+      const said: Record<string, { ok: boolean; note: string }> = {};
+      for (const r of s.requests.filter((r) => r.product_id === t.product_id && r.created_at >= card.requested_at)) {
+        const ok = r.body.match(/^Post approved (\S+?)\.?$/), change = r.body.match(/^Change for post (\S+?): ([\s\S]*)$/);
+        if (ok) said[ok[1]] = { ok: true, note: "" };
+        if (change && r.status !== "wont_do") said[change[1]] = { ok: false, note: change[2] };
+        if (/^Post approval withdrawn (\S+?)\.?$/.test(r.body)) delete said[r.body.match(/^Post approval withdrawn (\S+?)\.?$/)![1]];
+      }
+      return [{ task: t, card, posts, said }];
+    });
 }
 
 /** Social posts scheduled from `from` to `to` (New York days, inclusive), not killed, in posting order. */

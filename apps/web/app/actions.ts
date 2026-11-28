@@ -136,6 +136,51 @@ export async function approveWords(productId: string): Promise<Result & { ids?: 
   }
 }
 
+// ---------- Posts (Social): Clara checks the team's week of posts one at a time ----------
+
+/** "Looks good" on one post: a done note, like a picture's approval. */
+export async function approvePost(productId: string, contentId: string): Promise<Result> {
+  return postNote(productId, `Post approved ${contentId}.`);
+}
+
+/** Undo of a post's OK. */
+export async function withdrawPostApproval(productId: string, contentId: string): Promise<Result> {
+  return postNote(productId, `Post approval withdrawn ${contentId}.`);
+}
+
+async function postNote(productId: string, body: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  if (!/^Post (approved|approval withdrawn) [\w-]+\.$/.test(body)) return { ok: false, error: "That post isn't in the Sheet." };
+  try {
+    const core = await Core.load(["requests"]);
+    const now = nowIso();
+    await core.append("requests", [{
+      request_id: `Q-${stamp()}-${Math.floor(Math.random() * 90 + 10)}`, created_at: now, from: who.role, to: "orchestrator",
+      product_id: productId, kind: "note", body, status: "done", updated_at: now, updated_by: who.role,
+    }]);
+    refresh();
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Couldn't reach the Sheet — try again in a minute." };
+  }
+}
+
+/** The address of one of the business's own pages (an Instagram profile, the Etsy shop): Kyle any, Clara hers. */
+export async function setAccountLink(accountId: string, link: string): Promise<Result> {
+  const who = await editor();
+  if (!who) return NOT_SIGNED_IN;
+  const url = link.trim();
+  if (url && !/^https:\/\/\S+$/.test(url)) return { ok: false, error: "Paste the whole address, starting with https://" };
+  const core = await Core.load(["accounts"]);
+  const row = core.rows("accounts").find((a) => a.account_id === accountId);
+  if (!row) return { ok: false, error: "That account isn't in the list." };
+  if (who.role !== "kyle" && !row.owner.toLowerCase().includes("clara")) return { ok: false, error: "Only Kyle can change this one." };
+  const ok = await core.update("accounts", accountId, { link: url }, who.role);
+  refresh();
+  return ok ? { ok } : { ok, error: "That row just changed — refresh and try again." };
+}
+
 // ---------- Undo (Words & pictures): every button there can be taken back for a few seconds ----------
 
 /** Puts a page's words back as they were before her last tap, even to none (the team's draft shows again). */

@@ -63,6 +63,10 @@ export const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en
 
 /** Where to sign in for a service, matched on its name in the accounts tab. No passwords, just the door. */
 const ACCOUNT_URLS: [match: string, url: string][] = [
+  ["instagram", "https://www.instagram.com/"],
+  ["tiktok", "https://www.tiktok.com/"],
+  ["facebook page", "https://www.facebook.com/"],
+  ["youtube", "https://studio.youtube.com/"],
   ["business gmail", "https://mail.google.com"],
   ["github", "https://github.com"],
   ["google cloud", "https://console.cloud.google.com"],
@@ -79,6 +83,21 @@ const ACCOUNT_URLS: [match: string, url: string][] = [
   ["amazon merch", "https://merch.amazon.com"],
 ];
 export const accountUrl = (service = "") => ACCOUNT_URLS.find(([m]) => service.toLowerCase().includes(m))?.[1] ?? "";
+
+/**
+ * The business's public pages, in the order Clara thinks of them, matched on the accounts tab's
+ * service name. Each opens the account's own page (its link) or, until there is one, its sign-in.
+ */
+export const OUR_PAGES: { match: string; name: string; what: string; icon: string }[] = [
+  { match: "instagram", name: "Instagram", what: "Posts, reels and stories", icon: "IG" },
+  { match: "tiktok", name: "TikTok", what: "Short videos", icon: "TT" },
+  { match: "facebook page", name: "Facebook", what: "The Miss Marilyn page", icon: "FB" },
+  { match: "pinterest", name: "Pinterest", what: "Pins that lead to the shop", icon: "Pi" },
+  { match: "youtube", name: "YouTube", what: "Read-alongs and shorts", icon: "YT" },
+  { match: "etsy shop", name: "Etsy shop", what: "Printables and digital books", icon: "Et" },
+  { match: "amazon kdp", name: "Amazon (KDP)", what: "The paperbacks", icon: "Am" },
+  { match: "business gmail", name: "Business email", what: "Where every account's mail goes", icon: "@" },
+];
 
 /** Accounts phases, folded into the two groups Clara needs. */
 export const SET_UP_NOW = ["now", "phase_0"];
